@@ -21,9 +21,9 @@ int main(int argc,char** argv){
   printf("ROOM %s\n",invite);
  }
  int phase=0,frames=0;
- bool takeover=false,duel=false,smallPlant=false;
+ bool smokeSeen=false,thrown=false,takeover=false,duel=false,smallPlant=false;
  bool bought=false,wing=false,armed=false,disarmed=false,swapped=false,hp=false,down=false,regen=false;
- for(int k=0;k<2900;k++){
+ for(int k=0;k<4400;k++){
   if(!session)break;
   int oldRule=rule;
   Net::poll(.01f);
@@ -48,17 +48,22 @@ int main(int argc,char** argv){
     lobby();rule=PLANT;mapId=1;assert(setLimit(3));startMatch();phase=2;frames=0;
     assert(count()==10&&humans()==2);
     // Keep the objective check deterministic while the two clients operate the site.
-    for(int j=2;j<NPLAY;j++)damage(j,100,-1);
+    for(int j=2;j<NPLAY;j++){unit[j].kit.buy=0;damage(j,100,-1);}
     poseAt(0,site(1));poseAt(1,site(1)+east*3);
    }
-   if(host&&phase==2&&swapped&&frames>1180){
+   if(host&&phase==2&&swapped&&frames>1680){
     lobby();rule=DM;mapId=1;assert(setBots(false));startMatch();phase=3;frames=0;
     poseAt(1,{-30,DECK,6},0,-.11f);poseAt(0,{-30,DECK,-6});
    }
    held['F']=rule==PLANT&&(host?match.armed<0:match.armed>=0);
    if(rule==PLANT&&swapped&&!host&&!bought)toSend.order=AUTO+1;
+   if(rule==DM&&!botsOn()&&!host&&gotState){
+    if(gameTime<1&&!unit[me].kit.owns(SMOKE))toSend.order=SMOKE+1;
+    if(gameTime>5.25f&&!thrown){tap['8']=true;thrown=true;}
+   }
+   for(auto& g:grenades)if(g.life>0&&g.type==SMOKE)smokeSeen=true;
    held[1]=false;
-   if(rule==DM&&!host&&gameTime>1.9f&&gameTime<3.5f&&frames%28==0)tap[1]=true;
+   if(rule==DM&&!host&&gameTime>6.9f&&gameTime<8.5f&&frames%28==0)tap[1]=true;
    tick(.01f);frames++;
    if(gotState){
     if(rule==DM&&botsOn()&&humans()==2){
@@ -81,11 +86,11 @@ int main(int argc,char** argv){
     if(rule==DM&&!unit[0].hp&&unit[1].kills==1&&unit[1].dealt[0].hp==100)down=true;
     if(rule==DM&&down&&unit[0].hp==100&&unit[0].losses==1)regen=true;
    }
-   if(host&&phase==3&&frames>640){phase=4;lobby();frames=0;}
+   if(host&&phase==3&&frames>1140){phase=4;lobby();frames=0;}
   }else if(phase==4||(!host&&regen)){
    printf("wing %d armed %d defuse %d swap %d damage %d out %d respawn %d\n",wing,armed,disarmed,swapped,hp,down,regen);
-   assert(takeover&&duel&&smallPlant&&bought&&wing&&armed&&disarmed&&swapped&&hp&&down&&regen);
-   puts("Bot replacement, 1v1 without bots and re-enabling bots passed");
+   assert(smokeSeen&&takeover&&duel&&smallPlant&&bought&&wing&&armed&&disarmed&&swapped&&hp&&down&&regen);
+   puts("Timed buy, guest smoke throw, bot replacement, 1v1 without bots and re-enabling bots passed");
    if(host)usleep(150000);
    stop();puts("PASS");return 0;
   }

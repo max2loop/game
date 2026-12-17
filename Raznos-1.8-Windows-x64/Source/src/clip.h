@@ -1,7 +1,7 @@
 #include "ui.h"
 static B pixels[1280*720*3];
 int main(){
- sw=960;sh=540;initEGL();startRender();initUI();reset(false);
+ sw=960;sh=540;initEGL();startRender();initUI();reset(false);purchase(RPG);purchase(AUTO);soloKit.buy=0;
  FILE* s=fopen("build/game.pcm","wb");
  mode=PLAY;swapAnim=0;hint=0;
  constexpr int rate=25;

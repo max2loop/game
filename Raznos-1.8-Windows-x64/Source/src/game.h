@@ -2,11 +2,12 @@
 #include "physics.h"
 float sprint,fireClock,carCam,footClock,resetPrompt;
 int mouseTap;
+#include "grenades.h"
 void reset(bool task){
  if(rooftop)makeRoof();else makeCity();soloHP=100;soloFlash=soloSpawn=0;challenge=task;remain=150;gameTime=0;
  pl={{4,1.02,13},{},.16,.101,0,true};
  for(int i=0;i<3;i++)ammo[i]=mags[i];
- shopping=false;soloKit={8000,starter};weapon=SIDEARM;frags=score=nf=np=0;nearCar=-1;hint=7;
+ shopping=false;clearGrenades();soloKit={8000,starter,5};weapon=SIDEARM;frags=score=nf=np=0;nearCar=-1;hint=7;
  for(int i=0;i<6;i++)carDrop[i]=carFall[i]=carTilt[i]=0;
  trainX=5;trainV=16;trainWait=trainHorn=0;trainBroken=0;derailed=freight=false;
  shake=kick=aim=flash=hitMark=reload=stun=power=sprint=engine=rumble=resetPrompt=fireClock=walkAmt=footClock=delay=0;
@@ -246,8 +247,8 @@ void setGun(int k){
  if(k==weapon||!equipment().owns(k))return;weapon=k;swapAnim=.33f;reload=kick=flash=0;fireClock=.2;aim=0;play(LOAD);
 }
 bool purchase(int id){
- if(driving>=0||!equipment().acquire(id))return false;
- setGun(id);return true;
+ if(equipment().buy<=0||driving>=0||!equipment().acquire(id))return false;
+ if(id<4)setGun(id);return true;
 }
 void swing(){
  if(fireClock>0||(!tap[1]&&!held[1]))return;
@@ -267,6 +268,7 @@ void swing(){
  }
 }
 void shooting(float dt){
+ for(int id=4;id<8;id++)if(tap[49+id]&&toss(id))return;
  if(wheel)for(int j=1;j<=4;j++){
   int next=(weapon+(wheel>0?3:1)*j)%4;
   if(equipment().owns(next)){setGun(next);break;}
@@ -323,6 +325,7 @@ void updateActor(float dt){
  pl.yaw+=mdx*k;pl.pitch=cut(pl.pitch-mdy*k,-1.48,1.48);
  hint-=dt;resetPrompt-=dt;shake=mx(0,shake-dt*1.8);kick=mx(0,kick-dt*(weapon==KNIFE?2.45f:5.7f));
  fireClock-=dt;swapAnim=mx(0,swapAnim-dt);flash-=dt;hitMark-=dt;stun-=dt;
+ if(equipment().buy>0){for(int j=0;j<4;j++)if(tap[49+j])setGun(j);return;}
  if(driving>=0&&cars[driving].hp<=0)leaveCar(driving,true);
  vehicle(dt);
  if(driving<0){movePlayer(dt);shooting(dt);}
@@ -335,10 +338,13 @@ void update(float dt){
  gameTime+=dt;
  power=mx(0,power-dt*6.2);delay-=dt;
  soloFlash=mx(0,soloFlash-dt);
+ soloKit.blind=mx(0,soloKit.blind-dt);
+ if(soloHP>0&&soloKit.buy>0){updateActor(dt);soloKit.buy=mx(0,soloKit.buy-dt);return;}
+ tickGrenades(dt);
  if(soloHP>0)updateActor(dt);
  else if((soloSpawn-=dt)<=0){
   if(driving>=0){cars[driving].speed=0;cars[driving].parked=true;}
-  driving=nearCar=-1;engine=aim=reload=shake=kick=walkAmt=sprint=0;soloHP=100;soloKit={8000,starter};weapon=SIDEARM;
+  driving=nearCar=-1;engine=aim=reload=shake=kick=walkAmt=sprint=0;soloHP=100;soloKit={8000,starter,5};weapon=SIDEARM;
   V spot={4,1,13};if(!clearFeet(spot))for(int j=1;j<100;j++){V q=spot+side(2.4f*j)*(.5f*j);if(clearFeet(q)){spot=q;break;}}
   pl={spot,{},.16f,.101f,0,true};for(int i=0;i<3;i++)ammo[i]=mags[i];
  }
@@ -371,5 +377,5 @@ void scene(){
   view=frame(eye,pl.yaw+Net::lookOffset.x+rr(.013)*shake,cut(pl.pitch+Net::lookOffset.y+rr(.017)*shake,-1.48,1.48)).roll(.0037f*sn(pl.step)*walkAmt);
   lens=(fov-aim*24+sprint*4)*PI/180;
  }
- details();drawBits();if(Net::playing){Net::drawPlayers();Net::drawObjective();}render();
+ details();drawBits();if(mode==PLAY||mode==PAUSED)drawGrenades();if(Net::playing){Net::drawPlayers();Net::drawObjective();}render();
 }

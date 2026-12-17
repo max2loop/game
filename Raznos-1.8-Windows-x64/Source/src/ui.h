@@ -114,7 +114,7 @@ void menu(){
  if(button("Настройки",x,689,364)){backTo=MENU;mode=SETTINGS;}
  if(button("Выход",x,746,364))quit=true;
  rect(x+1,839,20,3,orange);text("СЕВЕРНЫЙ РАЙОН",x+37,846,15,snow,0,0,2);
- text("ДЕПО   /   1.7",W-60,846,16,snow,0,1,2);
+ text("ДЕПО   /   1.8",W-60,846,16,snow,0,1,2);
 }
 void pauseMenu(){
  rect(0,0,W,H,0x08111c,.68);float x=W*.5f-209;
@@ -160,7 +160,7 @@ void panel(){
   const char* keys[]={"W A S D","Мышь","ЛКМ  /  ПКМ","1   2   3   4   /   Колесо","R","Пробел  /  Shift","Ctrl  или  C","E","W S  /  A D","M  /  F11","Esc"};
   const char* actions[]={"Движение","Осмотр","Огонь  /  Прицел","Пистолет, автомат, РПГ, нож","Перезарядка","Прыжок  /  Бег","Присесть (удерживать)","Сесть в машину или выйти","Газ и тормоз  /  Руль","Мини-карта  /  Во весь экран","Пауза"};
   for(int i=0;i<11;i++){text(keys[i],x,219+i*42,20,orange);text(actions[i],x+640,219+i*42,20,snow,0,1);}
-  text("B    Магазин         F    Действие на точке         Tab    Счёт",x,694,19,faded);
+  text("B   Закупка     5 — 8   Гранаты     F   Точка     Tab   Счёт",x,694,19,faded);
  }else{
   slider("Громкость",240,volume,0,1,100);slider("Чувствительность",310,sens,.15,3,100);slider("Поле зрения",380,fov,56,94,1);
   if(toggle("Динамические тени",450,shadows))shadows=!shadows;
@@ -283,8 +283,8 @@ void hud(){
   shadeText(num(int(ab(cars[driving].speed)*1.8f)),x-85,842,61,snow,1,1);shadeText("км/ч",x,841,24,snow,0,1);
   hintBox("W A S D    Руль и газ       Пробел    Тормоз       E    Выйти",840);
  }
- if(hint>0&&driving<0&&Net::playing&&Net::rule!=Net::FREE)hintBox(Net::rule==Net::DM?"B    Магазин       4    Нож       Tab    Счёт       R    Перезарядка":"B    Магазин       4    Нож       F    Действие на точке       Tab    Счёт",840);
- else if(hint>0&&driving<0)hintBox(challenge?"Уничтожь 6 оранжевых целей. Расстояние указано в метрах.":"B    Магазин      1   2   3   4    Оружие      Ctrl    Присесть      R    Зарядить",840);
+ if(Shop::local().buy<=0&&hint>0&&driving<0&&Net::playing&&Net::rule!=Net::FREE)hintBox(Net::rule==Net::DM?"5 — 8    Гранаты       4    Нож       Tab    Счёт       R    Перезарядка":"5 — 8    Гранаты       4    Нож       F    Действие на точке       Tab    Счёт",840);
+ else if(Shop::local().buy<=0&&hint>0&&driving<0)hintBox(challenge?"Уничтожь 6 оранжевых целей. Расстояние указано в метрах.":"5 — 8    Гранаты      1   2   3   4    Оружие      Ctrl    Присесть      R    Зарядить",840);
  if(score>0&&(!Net::playing||Net::rule==Net::FREE)){
   rect(37,106,214,41,ink,.77,4);badge(52,119,19);
   text("БЛОКИ",83,133,16,snow,0,0,1.6);text(num(score),235,134,21,orange,0,1);
@@ -309,7 +309,7 @@ void stepFrame(float dt){
  if(masked){
   memcpy(previous,held,256);memset(held,0,256);memset(tap,0,256);wheel=0;mdx=mdy=0;
  }
- int count=(masked&&(!Net::playing||Net::practice))?0:1+int(dt*75);
+ int count=1+int(dt*75);
  for(int i=0;i<count;i++){
   if(Net::playing)Net::tick(dt/count);else if(mode!=LOBBY_SCREEN)update(dt/count);
   mdx=mdy=0;wheel=0;
@@ -319,5 +319,5 @@ void stepFrame(float dt){
  if(shopping&&!Shop::usable())Shop::toggle(false);
  scene();if(!shopping)weaponView();
  if(mode==MENU)menu();else if(mode==ROOMS)Net::roomsUI();else if(mode==LOBBY_SCREEN)Net::lobbyUI();else if(mode==PLAY){if(shopping)Shop::draw();else{hud();if(Net::playing)Net::hudUI();}}else if(mode==PAUSED)pauseMenu();else if(mode==FINISHED)finishMenu();else panel();
- Net::flush();flushUI();memset(tap,0,sizeof(tap));
+ Shop::overlay();Net::flush();flushUI();memset(tap,0,sizeof(tap));
 }

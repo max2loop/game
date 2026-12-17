@@ -35,7 +35,7 @@ Sock listener=invalid;
 Link links[NPLAY];
 float keepTimer,syncClock,connectAge,rateClock;
 int deleted[T],deletedCount;
-constexpr int keys[]={'W','A','S','D',16,17,'C',32,1,2,'R','E','1','2','3','F','4'};
+constexpr int keys[]={'W','A','S','D',16,17,'C',32,1,2,'R','E','1','2','3','F','4','5','6','7','8'};
 Input toSend;V pendingLook;V totals[256];U seq;
 int count(){int n=0;for(auto& a:peers)if(a.here)n++;return n;}
 bool occupied(int i){
@@ -172,6 +172,7 @@ bool join(const char* code){
 }
 void clearSlot(int i){
  int c=peers[i].actor.car;if(playing&&c>=0&&c<carN){cars[c].speed=0;cars[c].parked=true;}
+ for(auto& g:grenades)if(g.owner==i)g.owner=-1;
  for(auto& r:rockets)if(r.life>0&&r.owner==i)r.owner=-1;
  for(int j=0;j<np;j++)if(pendingOwner[j]==i)pendingOwner[j]=-1;
  peers[i]={};unit[i]={};minds[i]={};
@@ -203,7 +204,7 @@ void admit(int i,const char* n){
 void gather(Input& c){
  c.heldBits=0;
  if(mode!=PLAY||!focused||match.reason||dead())return;
- for(int i=0;i<17;i++){
+ for(int i=0;i<21;i++){
   if(held[keys[i]])c.heldBits|=1u<<i;
   if(tap[keys[i]])c.pressed|=1u<<i;
  }
@@ -214,7 +215,7 @@ void gather(Input& c){
 void transmit(){
  msg.init();msg.w4(++seq);msg.w2(toSend.heldBits);msg.w2(toSend.pressed);
  msg.w(toSend.scroll+1);msg.w2(int(toSend.yaw*4)+32768);msg.w2(int(toSend.pitch*4)+32768);
- msg.w(toSend.order|((toSend.pressed>>16)&1u)*8);
+ msg.w(toSend.order);msg.w(toSend.pressed>>16);
  sendTo(0,INPUT,msg);
  float k=.00205f*(1-aim*.5f);
  pendingLook+=xyz(toSend.yaw*k,-toSend.pitch*k,0);
@@ -226,8 +227,8 @@ void readInput(int i,Packet& p){
  int sc=p.r()-1;if(sc)c.scroll=sc>0?1:-1;
  c.yaw=cut(c.yaw+(p.r2()-32768)*.25f,-6000,6000);
  c.pitch=cut(c.pitch+(p.r2()-32768)*.25f,-6000,6000);
- int extra=p.r();if(extra&8)c.pressed|=1u<<16;
- if((extra&7)>0&&(extra&7)<=4)c.order=extra&7;
+ int order=p.r();c.pressed|=U(p.r()&31)<<16;
+ if(order>0&&order<=8)c.order=order;
 }
 void simulate(float dt){
  if(match.reason){
@@ -244,13 +245,19 @@ void simulate(float dt){
   if(i==0){if(mode!=PLAY||!focused){memset(tap,0,256);memset(held,0,256);mdx=mdy=0;wheel=0;}}
   else{
    Input& c=a.command;memset(held,0,256);memset(tap,0,256);
-   for(int j=0;j<17;j++){held[keys[j]]=c.heldBits&(1u<<j);tap[keys[j]]=c.pressed&(1u<<j);}
+   for(int j=0;j<21;j++){held[keys[j]]=c.heldBits&(1u<<j);tap[keys[j]]=c.pressed&(1u<<j);}
    if(c.order){purchase(c.order-1);c.order=0;}
    wheel=c.scroll;mdx=c.yaw;mdy=c.pitch;sens=1;
    c.pressed=0;c.scroll=0;c.yaw=c.pitch=0;a.ack=c.seq;
    volume=oldVol*cut(21.f/mx(1,(pl.p-peers[0].actor.player.p).len()),.04f,.78f);
   }
   if(a.bot)botKeys(i,dt);
+  auto& k=unit[i].kit;
+  k.blind=mx(0,k.blind-dt);
+  if(k.buy>0){
+   updateActor(dt);k.buy=mx(0,k.buy-dt);if(k.buy<.0001f)k.buy=0;
+   a.actor.save();continue;
+  }
   unit[i].action=held['F'];
   if(unit[i].action&&eligible(i))held[1]=tap[1]=false;
   if(held[1]||tap[1])unit[i].shield=0;
@@ -267,7 +274,7 @@ void simulate(float dt){
   a.actor.save();
  }
  volume=oldVol;activeSlot=0;peers[0].actor.use();
- traffic(dt,true);tickBits(dt);peers[0].actor.save();
+ tickGrenades(dt);traffic(dt,true);tickBits(dt);peers[0].actor.save();
  advanceRules(dt);
  if(playing)peers[0].actor.use();
  memcpy(held,held0,256);memcpy(tap,tap0,256);mdx=dx;mdy=dy;wheel=wh;sens=s;
@@ -286,7 +293,7 @@ void writeMatch(Packet& p){
  p.w(m.winner+1);p.w(m.reason);p.w(m.leader+1);p.w(m.finished);
  putF(p,m.remaining);unitF(p,m.progress);putF(p,m.intermission);
  for(auto& u:unit){
-  p.w2(u.kit.cash);p.w(u.kit.items);p.w(u.hp);p.w2(u.kills);p.w2(u.losses);p.w(u.team);putF(p,u.respawn);putF(p,u.shield);unitF(p,u.hurt);
+  putF(p,u.kit.buy,1000);putF(p,u.kit.blind);p.w2(u.kit.cash);p.w(u.kit.items);p.w(u.hp);p.w2(u.kills);p.w2(u.losses);p.w(u.team);putF(p,u.respawn);putF(p,u.shield);unitF(p,u.hurt);
   for(auto& h:u.dealt){p.w(h.hp);if(h.hp)unitF(p,h.time);}
  }
 }
@@ -298,8 +305,9 @@ bool readMatch(Packet& p){
  m.remaining=getF(p);m.progress=unitF(p);m.intermission=getF(p);
  if(m.attacker>1||m.carrier>=NPLAY||m.armed>=sites()||m.working>=NPLAY||m.winner>=(roundMode()?2:NPLAY)||m.reason>FORFEIT||m.leader>=NPLAY||m.remaining<0||m.intermission<0)return false;
  for(auto& u:unit){
+  u.kit.buy=getF(p,1000);u.kit.blind=getF(p);if(u.kit.buy<0||u.kit.buy>5||u.kit.blind<0||u.kit.blind>3)return false;
   u.kit.cash=p.r2();u.kit.items=p.r();
-  if(u.kit.cash>maxCash||u.kit.items>15||(u.kit.items&&(u.kit.items&starter)!=starter))return false;
+  if(u.kit.cash>maxCash||(u.kit.items&&(u.kit.items&starter)!=starter))return false;
   u.hp=p.r();u.kills=p.r2();u.losses=p.r2();u.team=p.r();u.respawn=getF(p);u.shield=getF(p);u.hurt=unitF(p);
   for(auto& h:u.dealt){h.hp=p.r();if(h.hp>100)return false;h.time=h.hp?unitF(p):0;}
   if(u.hp>100||u.team>1||u.respawn<0||u.shield<0)return false;
@@ -327,6 +335,10 @@ void writeState(){
   const auto& a=people[i];putV(p,a.p);putA(p,a.yaw);putA(p,a.stride);p.w(a.panic>0);p.w(a.down);
   if(a.down){unitF(p,a.fall);putA(p,a.fallYaw);putA(p,a.fallStartYaw);}
  }
+ for(auto& g:grenades){
+  p.w(g.life>0?g.type:0);
+  if(g.life>0){putV(p,g.p);putF(p,g.life);p.w(g.active);}
+ }
  for(auto& a:rockets){p.w(a.life>0);if(a.life>0){putV(p,a.p,40);putV(p,a.v);putF(p,a.life);}}
 }
 V ackLook;
@@ -341,7 +353,7 @@ bool readState(Packet& p){
   auto& peer=peers[i];Actor& a=peer.actor;Player& m=a.player;
   peer.ack=p.r4();m.p=getV(p);m.v=getV(p);m.yaw=getA(p);m.pitch=getA(p);m.step=getA(p);m.crouch=unitF(p);
   m.ground=p.r()!=0;a.car=p.r()-1;a.nearby=p.r()-1;a.gun=p.r();
-  if(!unit[i].kit.owns(a.gun)||a.car>=carN||a.nearby>=carN||ab(m.p.x)>216||ab(m.p.z)>216||m.p.y< -4||m.p.y>100)return false;
+  if(a.gun>KNIFE||!unit[i].kit.owns(a.gun)||a.car>=carN||a.nearby>=carN||ab(m.p.x)>216||ab(m.p.z)>216||m.p.y< -4||m.p.y>100)return false;
   for(int j=0;j<3;j++){a.rounds[j]=p.r();if(a.rounds[j]>mags[j])return false;}
   a.load=getF(p);a.zoom=unitF(p);a.recoil=unitF(p);a.flame=unitF(p);a.hit=unitF(p);
   a.change=unitF(p);a.wobble=unitF(p);a.run=unitF(p);a.walk=unitF(p);a.shock=unitF(p);a.help=getF(p);
@@ -355,6 +367,12 @@ bool readState(Packet& p){
  for(int i=0;i<peopleN;i++){
   auto& a=people[i];a.p=getV(p);a.yaw=getA(p);a.stride=getA(p);a.panic=p.r();a.down=p.r()!=0;
   if(a.down){a.fall=unitF(p);a.fallYaw=getA(p);a.fallStartYaw=getA(p);}
+ }
+ for(auto& g:grenades){
+  g={};int id=p.r();if(!id)continue;
+  if(id<FRAG||id>SMOKE)return false;
+  g.type=id;g.p=getV(p);g.life=getF(p);g.active=p.r()!=0;
+  if(g.life<0||g.life>12)return false;
  }
  for(auto& r:rockets){r.life=0;if(p.r()){r.p=getV(p,40);r.v=getV(p);r.life=getF(p);}}
  if(!p.good())return false;
@@ -448,7 +466,7 @@ bool process(int idx,int kind,int slot,Packet& p){
   if(kind==TEAM&&p.n==2){
    int modeId=p.r(),pick=p.r();if(modeId==rule)pickTeam(i,pick);return true;
   }
-  if(kind==INPUT&&p.n==14){if(playing&&peers[i].here)readInput(i,p);return true;}
+  if(kind==INPUT&&p.n==15){if(playing&&peers[i].here)readInput(i,p);return true;}
   return false;
  }
  if(kind==TEAM&&!p.n){status("Команда заполнена. Выбери другую команду или авто.");return true;}

@@ -7,16 +7,47 @@ using namespace Net;
 void step(int n){
  for(int i=0;i<n;i++){tick(.01f);memset(tap,0,256);mdx=mdy=0;}
 }
+void skipBuy(){for(auto& u:unit)u.kit.buy=0;}
 void setup(int r,int level,int n){
  localLobby();rule=r;mapId=level;
  for(int i=1;i<n;i++){peers[i].here=true;playerName(i,"");}
- startMatch();
+ startMatch();skipBuy();
  memset(held,0,sizeof(held));memset(tap,0,sizeof(tap));
 }
 void place(int i,V p,float yaw=0,float pitch=0){
  auto& a=peers[i].actor;
  a.player={p,{},yaw,pitch,0,true};a.change=0;a.firing=0;
  if(!i)a.use();
+}
+void verifyEquipment(){
+ localLobby();rule=PLANT;startMatch();auto p=pl.p;auto q=peers[1].actor.player.p;
+ held['W']=held[1]=held['F']=true;
+ assert(purchase(FRAG)&&purchase(FLASHBANG)&&purchase(SMOKE));
+ assert(!purchase(FIRE)&&unit[0].kit.cash==200);
+ step(499);assert((pl.p-p).len()==0&&(peers[1].actor.player.p-q).len()==0&&ammo[0]==12&&match.remaining==90);
+ assert(!toss(FRAG));step(1);assert(!unit[0].kit.buy);
+ memset(held,0,256);
+ unit[0].kit.earn(3000);assert(!purchase(AUTO));
+ peers[1].command.order=SMOKE+1;step(1);assert(!unit[1].kit.owns(SMOKE));
+ assert(toss(SMOKE)&&!toss(SMOKE));
+ for(int id=FIRE;id<=SMOKE;id++){
+  setup(FREE,1,1);place(0,{-8,DECK,32},PI*.5f,1.48f);
+  unit[0].kit.items|=1<<id;assert(toss(id));
+  step(190);assert(grenades[0].life>0&&!grenades[0].active);
+  step(130);printf("arc id %d t %.2f xyz %.2f %.2f %.2f active %d\n",id,grenades[0].life,grenades[0].p.x,grenades[0].p.y,grenades[0].p.z,grenades[0].active);assert(grenades[0].active&&grenades[0].p.y>DECK&&grenades[0].p.y<DECK+1);
+ }
+ setup(DM,1,10);for(auto& u:unit)u.shield=0;
+ place(0,{0,DECK,32});place(1,{0,DECK,27});
+ grenades[0]={{0,DECK+2,29},{},FLASHBANG,0,.001f,0,false};
+ step(1);assert(unit[0].kit.blind>1);
+ grenades[0]={{0,DECK+.2f,29},{},FIRE,0,6,0,true};
+ step(1);assert(unit[1].hp==91);
+ grenades[1]={{0,DECK+.2f,29},{},SMOKE,0,10,0,true};
+ assert(smoked(pl.p+up,peers[1].actor.player.p+up));
+ writeState();clearGrenades();assert(readState(msg)&&grenades[1].active);
+ grenades[2]={{0,DECK+1,28},{},FRAG,0,.001f,0,false};step(1);
+ assert(unit[1].hp<91);
+ puts("Five second buy, lockout, movement, smoke, fire, flash and frag passed");
 }
 void verifyTeams(){
  localLobby();practice=false;changeRule(DUO);
@@ -39,7 +70,7 @@ void verifyBots(){
  for(int r=PLANT;r<=DM;r++){
   localLobby();rule=r;
   assert(botsOn()&&setBots(false));
-  startMatch();step(50);
+  startMatch();skipBuy();step(50);
   assert(count()==1&&soloTraining()&&!match.reason&&!setBots(true));
   if(roundMode()){
    place(0,site(0));held['F']=true;step(270);
@@ -123,11 +154,11 @@ void verify(){
  step(408);assert(!match.reason&&unit[0].hp==100&&match.attacker==1&&match.wins[1]==1);
  assert(purchase(AUTO)&&unit[0].kit.cash==200);
  assert(purchase(AUTO)&&unit[0].kit.cash==200&&!purchase(RPG));
- peers[0].actor.save();
+ peers[0].actor.save();skipBuy();
  place(1,site(0));peers[1].command.heldBits=1<<15;step(260);
  assert(match.armed==0);match.remaining=.03f;step(5);
  assert(match.reason==DETONATED&&match.wins[1]==2);
- step(410);assert(match.attacker==0&&unit[0].kit.owns(AUTO)&&weapon==AUTO);match.remaining=.02f;step(4);
+ step(410);assert(match.attacker==0&&unit[0].kit.owns(AUTO)&&weapon==AUTO);skipBuy();match.remaining=.02f;step(4);
  assert(match.finished&&match.reason==TIMEOUT&&match.wins[1]==3);
  step(610);assert(mode==LOBBY_SCREEN&&!playing);
  puts("Plant, cancellation, handoff, spectate, defuse, timer, detonation, role swap and match result passed");
@@ -147,7 +178,7 @@ void verify(){
  assert(unit[1].kit.cash==1000&&unit[1].kit.items==starter&&unit[1].hp==100);
  puts("Starter, economy, purchase validation, knife, rewards and round carry passed");
  setup(DM,1,NPLAY);
- unit[0].kit.earn(1000);assert(purchase(AUTO));peers[0].actor.save();
+ unit[0].kit.buy=5;unit[0].kit.earn(1000);assert(purchase(AUTO));skipBuy();peers[0].actor.save();
  for(auto& u:unit)u.shield=0;
  place(0,{-30,DECK,5},0,-.11f);place(1,{-30,DECK,-5});
  tap[1]=true;step(2);
@@ -157,14 +188,14 @@ void verify(){
  fill(-31,DECK,0,2,4,1,0);step(15);tap[1]=true;step(2);
  assert(!unit[1].hp&&unit[0].kills==1&&unit[1].losses==1);step(260);
  assert(unit[1].hp==100&&unit[1].shield>0);damage(0,100,1);step(260);assert(weapon==SIDEARM&&unit[0].kit.items==starter&&unit[0].kit.cash==1100);
- damage(0,100,1);assert(unit[0].hp==100);step(180);
+ damage(0,100,1);assert(unit[0].hp==100);step(680);
  unit[0].kills=14;damage(1,100,0);step(1);
  assert(match.finished&&match.winner==0&&match.reason==FRAG_LIMIT);
  puts("Wingman, buddy team, friendly fire, body and head hits, occlusion, respawn and 15 points passed");
  setup(FREE,1,1);
  place(0,{48,DECK,0});step(105);assert(dead());step(265);
  assert(unit[0].hp==100&&pl.p.y>=DECK);
- explode(pl.p+up,9,0);assert(dead());assert(get(0,DECK-1,0));
+ assert(unit[0].kit.buy>0);step(501);explode(pl.p+up,9,0);assert(dead());assert(get(0,DECK-1,0));
  puts("Fall and explosion damage passed");
 }
 void playBots(){
@@ -189,7 +220,7 @@ void playBots(){
 }
 int main(int argc,char** argv){
  setbuf(stdout,nullptr);
- if(argc==1){verifyTeams();verifyBots();verify();}
+ if(argc==1){verifyEquipment();verifyTeams();verifyBots();verify();}
  playBots();
  stop();
 }

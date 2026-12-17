@@ -77,6 +77,7 @@ void spawn(int i,bool revive=false){
  if(revive){peer.cursor=cursor;peer.ack=ack;}
  if(!u.kit.items||rule==FREE)u.kit={rule==FREE?8000:1000,starter};
  else if(revive&&rule==DM)u.kit.earn(500);
+ u.kit.buy=5;u.kit.blind=0;
  if(!u.hp)u.kit.items=starter;
  if(u.kit.owns(AUTO))peer.actor.gun=AUTO;
  else if(u.kit.owns(RPG))peer.actor.gun=RPG;
@@ -139,7 +140,7 @@ void initRound(){
 }
 void damage(int i,int amount,int owner){
  auto& u=unit[i];
- if(!peers[i].here||!u.hp||amount<=0||match.reason)return;
+ if(!peers[i].here||!u.hp||u.kit.buy>0||amount<=0||match.reason)return;
  if(owner>=0&&owner!=i&&(!enemy(owner,i)||u.shield>0))return;
  int lost=amount<u.hp?amount:u.hp;
  u.hp-=lost;u.hurt=.38f;
@@ -153,6 +154,16 @@ void damage(int i,int amount,int owner){
  auto& a=peers[i].actor;
  if(a.car>=0){cars[a.car].parked=true;cars[a.car].speed=0;a.car=-1;}
  if(i==activeSlot){driving=-1;engine=0;}
+}
+void areaEffect(V p,int owner,bool fire){
+ for(int i=0;i<NPLAY;i++)if(peers[i].here&&unit[i].hp&&!unit[i].kit.buy){
+  auto& m=peers[i].actor.player;
+  if(fire){if(inFire(p,m.p))damage(i,9,owner);}
+  else{
+   auto& b=unit[i].kit.blind;
+   b=mx(b,exposure(p,m.p+up*(2.65f-m.crouch),front(m.yaw,m.pitch)));
+  }
+ }
 }
 void landing(float v){damage(activeSlot,int((-v-29)*3),-1);}
 void blastDamage(V p,float size,int owner){
@@ -190,7 +201,7 @@ int atSite(V p){
  return -1;
 }
 bool eligible(int i){
- if(!peers[i].here||!unit[i].hp||match.reason||!roundMode())return false;
+ if(!peers[i].here||!unit[i].hp||unit[i].kit.buy>0||match.reason||!roundMode())return false;
  auto& a=peers[i].actor;if(a.car>=0||!a.player.ground)return false;
  int s=atSite(a.player.p);
  return match.armed<0?(i==match.carrier&&s>=0):((unit[i].team!=match.attacker||soloTraining())&&s==match.armed&&!match.waitRelease);
@@ -214,10 +225,10 @@ void advanceRules(float dt){
  }
  for(int i=0;i<NPLAY;i++)if(peers[i].here){
   auto& u=unit[i];
-  u.hurt=mx(0,u.hurt-dt);u.shield=mx(0,u.shield-dt);
+  u.hurt=mx(0,u.hurt-dt);if(!u.kit.buy)u.shield=mx(0,u.shield-dt);
   if(!u.hp&&!roundMode()&&(u.respawn-=dt)<=0)spawn(i,true);
  }
- if(rule==FREE)return;
+ if(rule==FREE||(unit[0].kit.buy>0&&(roundMode()||match.remaining==300)))return;
  int previous=int(match.remaining*2);
  match.remaining=mx(0,match.remaining-dt);
  if(match.armed>=0&&int(match.remaining*2)!=previous&&(match.remaining<6||previous%2))play(CLICK,.62f);

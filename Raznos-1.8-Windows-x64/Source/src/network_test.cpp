@@ -44,18 +44,18 @@ int main(int argc,char** argv){
    if(!joined){printf("START %d slot %d\n",net::count(),net::me);joined=true;}
    if(isHost){
     if(started==2){pl.yaw=.59;pl.pitch=.21;assert(purchase(RPG));net::peers[0].actor.save();}
-    if(started==26)tap[1]=true;
-    if(started==120)printf("LATE %d\n",score);
-    if(started==360){printf("WORLD %d %d %d %d %08x\n",score,net::deletedCount,top,net::peers[1].actor.rounds[1],terrainHash());net::lobby();}
+    if(started==526)tap[1]=true;
+    if(started==620)printf("LATE %d\n",score);
+    if(started==860){printf("WORLD %d %d %d %d %08x\n",score,net::deletedCount,top,net::peers[1].actor.rounds[1],terrainHash());net::lobby();}
    }else if(!late&&net::me==1){
     if(started==5)net::toSend.order=AUTO+1;
-    if(started==35){assert(weapon==AUTO&&net::unit[1].kit.cash==6000);held['S']=true;held['D']=true;}
-    if(started==68){held['S']=held['D']=false;held[1]=true;}
-    if(started==103)held[1]=false;
-    if(started==119)tap['E']=true;
-    if(started==154&&driving>=0)tap['E']=true;
-    if(started==180)held['C']=true;
-    if(started==236)held['C']=false;
+    if(started==535){assert(weapon==AUTO&&net::unit[1].kit.cash==6000);held['S']=true;held['D']=true;}
+    if(started==568){held['S']=held['D']=false;held[1]=true;}
+    if(started==603)held[1]=false;
+    if(started==619)tap['E']=true;
+    if(started==654&&driving>=0)tap['E']=true;
+    if(started==680)held['C']=true;
+    if(started==736)held['C']=false;
     if(drove&&driving<0)exited=true;
     if(pl.crouch>.85f)crouched=true;
     maxDistance=mx(maxDistance,ab(pl.p.z-13));

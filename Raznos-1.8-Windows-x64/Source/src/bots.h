@@ -39,7 +39,11 @@ V route(V from,V goal){
  return point(k);
 }
 void botKeys(int i,float dt){
- if(!equipment().owns(AUTO)&&equipment().cash>=prices[AUTO])purchase(AUTO);
+ if(equipment().buy>0){
+  if(!equipment().owns(AUTO)&&equipment().cash>=prices[AUTO])purchase(AUTO);
+  return;
+ }
+ if(equipment().blind>.2f)return;
  Mind& b=minds[i];b.wait-=dt;b.path-=dt;
  auto& u=unit[i];auto& r=match;
  bool task=roundMode()&&(r.carrier==i||(r.armed>=0&&u.team!=r.attacker));
@@ -47,7 +51,7 @@ void botKeys(int i,float dt){
  for(int j=0;j<NPLAY;j++)if(peers[j].here&&enemy(i,j)&&unit[j].hp&&!unit[j].shield){
   auto& t=peers[j].actor.player;
   V offset=t.p+up*(2.08f-t.crouch)-eyes;float d=offset.len();
-  if(d<best&&ray(eyes,offset.unit(),d,false).i<0){target=j;best=d;}
+  if(d<best&&!smoked(eyes,eyes+offset)&&ray(eyes,offset.unit(),d,false).i<0){target=j;best=d;}
  }
  if(target!=b.target){b.focus=0;b.target=target;}
  if(target>=0)b.focus+=dt;

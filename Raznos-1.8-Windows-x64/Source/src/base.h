@@ -131,16 +131,16 @@ bool spectator();
 void drawObjective();
 }
 
-enum Item{SIDEARM,AUTO,RPG,KNIFE};
+enum Item{SIDEARM,AUTO,RPG,KNIFE,FRAG,FLASHBANG,FIRE,SMOKE};
 constexpr int starter=(1<<SIDEARM)|(1<<KNIFE);
-constexpr int prices[]={0,2000,3800,0};
+constexpr int prices[]={0,2000,3800,0,300,200,500,300};
 constexpr int maxCash=16000;
 struct Wallet{
- int cash,items;
- bool owns(int id)const{return U(id)<4&&(items&(1<<id));}
+ int cash,items;float buy,blind;
+ bool owns(int id)const{return U(id)<8&&(items&(1<<id));}
  void earn(int value){cash=cash+value>maxCash?maxCash:cash+value;}
  bool acquire(int id){
-  if(U(id)>=4)return false;
+  if(U(id)>=8)return false;
   if(owns(id))return true;
   if(cash<prices[id])return false;
   cash-=prices[id];items|=1<<id;return true;

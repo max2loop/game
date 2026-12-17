@@ -24,6 +24,13 @@ int main(){
  Shop::local().earn(3000);tap['B']=true;stepFrame(.016f);
  press(1000,357);assert(weapon==AUTO&&!shopping&&locked&&Shop::local().cash==2000);
  assert(ammo[1]==mags[1]);
+ tap['B']=true;stepFrame(.016f);
+ for(int j=0;j<4;j++)press(470+216*j,670);
+ assert(Shop::local().items==251&&Shop::local().cash==700&&shopping);
+ for(int j=0;j<85;j++)stepFrame(.05f);
+ assert(!shopping&&locked&&Shop::local().buy==0);
+ tap['B']=true;stepFrame(.01f);assert(!shopping);
+ tap['8']=true;stepFrame(.016f);assert(!Shop::local().owns(SMOKE));
  held[9]=true;snap("build/tab.ppm");held[9]=false;
  auto& a=Net::peers[0].actor;
  a.player.p=Net::site(0);a.player.yaw=1.09;a.player.pitch=.12f;
@@ -37,6 +44,7 @@ int main(){
  snap("build/round.ppm");
  Net::lobby();press(310,434);assert(Net::rule==Net::DUO);press(341,251);
  assert(rooftop);press(456,760);assert(Net::count()==4);
+ for(int i=0;i<501;i++)Net::tick(.01f);
  Net::damage(0,100,1);snap("build/spec.ppm");
  Net::lobby();press(310,519);assert(Net::rule==Net::DM);press(452,762);
  for(int j=0;j<Net::NPLAY;j++)if(Net::peers[j].here){auto p=Net::peers[j].actor.player.p;printf("spawn %d %.1f %.1f %.1f\n",j,p.x,p.y,p.z);}

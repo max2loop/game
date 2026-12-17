@@ -12,7 +12,7 @@ void advance(int ticks){
  }
 }
 void fresh(){
- memset(held,0,sizeof(held));memset(tap,0,sizeof(tap));reset(false);mode=PLAY;
+ memset(held,0,sizeof(held));memset(tap,0,sizeof(tap));reset(false);soloKit.buy=0;mode=PLAY;
  carN=peopleN=0;pl.p={0,1,7};pl.yaw=pl.pitch=0;swapAnim=0;
 }
 void updateTests(){
@@ -42,7 +42,7 @@ void updateTests(){
   tap['E']=true;advance(2);assert(driving==0);
   tap['E']=true;advance(5);assert(driving==-1&&clearFeet(pl.p));
  }
- reset(false);
+ reset(false);soloKit.buy=0;
  for(int i=0;i<carN;i++){
   V p={};assert(dismountSpot(i,p));assert(clearFeet(p));
  }
@@ -102,44 +102,44 @@ void updateTests(){
  assert(ray(p,d,33).car==0);carN=0;
  held[17]=true;advance(30);put(0,4,0,steel);tap[1]=true;advance(1);
  assert(people[0].down&&get(0,4,0));
- reset(false);for(int i=0;i<peopleN;i++)assert(!people[i].down);
+ reset(false);soloKit.buy=0;for(int i=0;i<peopleN;i++)assert(!people[i].down);
  puts("All three weapons, obstacle occlusion, crouched shots and reset OK");
 }
 
 int main(){setbuf(stdout,NULL);
- mode=PLAY;reset(false);
+ mode=PLAY;reset(false);soloKit.buy=0;
  for(auto t:targets)assert(at(t.p));
  assert(carN==44&&peopleN==64);
  auto p=pl.p;advance(60);assert(pl.ground&&nearCar>=0);
  held['W']=true;advance(120);held['W']=false;printf("Walk %.2f-> %.2f\n",p.z,pl.p.z);assert(pl.p.z<p.z-6);
  tap[32]=true;advance(36);assert(pl.p.y>3);advance(145);assert(pl.ground);
- reset(false);tap['E']=true;advance(1);assert(driving>=0);held['W']=true;advance(130);held['W']=false;printf("Drive %.1f %.1f\n",pl.p.z,engine);assert(pl.p.z<12);
+ reset(false);soloKit.buy=0;tap['E']=true;advance(1);assert(driving>=0);held['W']=true;advance(130);held['W']=false;printf("Drive %.1f %.1f\n",pl.p.z,engine);assert(pl.p.z<12);
  tap['E']=true;advance(24);assert(driving<0);
- reset(false);assert(weapon==SIDEARM&&soloKit.items==starter);assert(purchase(RPG)&&purchase(AUTO));pl.yaw=.59;pl.pitch=.21;
+ reset(false);soloKit.buy=0;assert(weapon==SIDEARM&&soloKit.items==starter);soloKit.buy=5;assert(purchase(RPG)&&purchase(AUTO));soloKit.buy=0;pl.yaw=.59;pl.pitch=.21;
  held[1]=true;advance(104);held[1]=false;assert(ammo[1]<24&&score>0);
  printf("Automatic %d blocks\n",score);
  tap['R']=true;advance(200);assert(ammo[1]==30);
  tap['1']=true;advance(48);tap[1]=true;advance(64);assert(ammo[0]==11);
  tap['3']=true;advance(48);tap[1]=true;advance(120);
  printf("RPG %d blocks\n",score);assert(score>110);advance(300);assert(ammo[2]==1);
- reset(false);
+ reset(false);soloKit.buy=0;
  fill(120,1,120,7,20,7,0);fill(122,1,122,1,6,1,white);fill(121,7,121,3,4,3,white);
  int prev=clusterCursor;removeBlock(122,4,122);advance(2);
  printf("Column collapse %d blocks %d clusters\n",score,clusterCursor-prev);assert(clusterCursor>prev&&score>=39&&!get(122,8,122));
- reset(true);advance(360);assert(frags==0);
+ reset(true);soloKit.buy=0;advance(360);assert(frags==0);
  for(auto t:targets){explode(t.p,6);advance(20);}
  assert(frags==6&&mode==FINISHED);printf("Targets %d mode %d\n",frags,mode);
- mode=PLAY;reset(false);advance(300);
+ mode=PLAY;reset(false);soloKit.buy=0;advance(300);
  clock_t begin=clock();
  for(int i=0;i<80;i++){
   explode({(i%2?1.f:-1.f)*(17+rf()*9),3+rf()*22,rr(77)},9.3);
   advance(15);
  }
  printf("80 explosions, blocks %d, clusters %d, %.2f sec\n",score,clusterCursor,(clock()-begin)/(float)CLOCKS_PER_SEC);
- for(int i=0;i<20;i++){reset(i%2);advance(90);assert(!score&&!nf&&pl.ground&&nearCar>=0);}
- reset(false);advance(2700);assert(freight);advance(3400);assert(!freight);
- reset(false);explode({0,11,RAIL+.5f},9.3);advance(50);assert(derailed);assert(carDrop[0]>0);printf("Bridge drops %.2f\n",carDrop[0]);
- reset(false);explode(cars[40].p+east*3,6.2f);advance(20);assert(cars[40].hp==0&&cars[40].p.y>1.3);
- reset(false);pl.p={19.5f,2,20.5f};assert(!body(pl.p));pl.yaw=PI/2;held['W']=true;advance(150);held['W']=false;printf("Stair height %.2f\n",pl.p.y);assert(pl.p.y>=9&&pl.p.y<=11);
+ for(int i=0;i<20;i++){reset(i%2);soloKit.buy=0;advance(90);assert(!score&&!nf&&pl.ground&&nearCar>=0);}
+ reset(false);soloKit.buy=0;advance(2700);assert(freight);advance(3400);assert(!freight);
+ reset(false);soloKit.buy=0;explode({0,11,RAIL+.5f},9.3);advance(50);assert(derailed);assert(carDrop[0]>0);printf("Bridge drops %.2f\n",carDrop[0]);
+ reset(false);soloKit.buy=0;explode(cars[40].p+east*3,6.2f);advance(20);assert(cars[40].hp==0&&cars[40].p.y>1.3);
+ reset(false);soloKit.buy=0;pl.p={19.5f,2,20.5f};assert(!body(pl.p));pl.yaw=PI/2;held['W']=true;advance(150);held['W']=false;printf("Stair height %.2f\n",pl.p.y);assert(pl.p.y>=9&&pl.p.y<=11);
  updateTests();puts("OK");
 }

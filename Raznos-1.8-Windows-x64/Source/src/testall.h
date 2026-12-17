@@ -1,7 +1,7 @@
 #include "ui.h"
 void shot(const char* name){stepFrame(.016f);save(name);}
 int main(){
- initEGL();startRender();initUI();reset(false);
+ initEGL();startRender();initUI();reset(false);soloKit.buy=0;
  for(auto& t:targets)printf("Target %.1f %.1f %X\n",t.p.x,t.p.z,at(t.p));
  shot("build/menu.ppm");mode=PLAY;swapAnim=0;
  shot("build/auto.ppm");weapon=0;shot("build/gun.ppm");
@@ -10,12 +10,12 @@ int main(){
  shot("build/damage.ppm");
  printf("destroyed = %d, clusters = %d\n",score,clusterCursor);
  mode=HOW;shot("build/how.ppm");mode=PLAY;
- reset(true);tap['E']=true;shot("build/drive.ppm");
+ reset(true);soloKit.buy=0;tap['E']=true;shot("build/drive.ppm");
 
- reset(false);mode=PLAY;swapAnim=hint=0;
+ reset(false);soloKit.buy=0;mode=PLAY;swapAnim=hint=0;
  held[17]=true;for(int i=0;i<30;i++)update(1.f/120);
  shot("build/crouch.ppm");held[17]=false;
- reset(false);swapAnim=hint=0;carN=peopleN=0;
+ reset(false);soloKit.buy=0;swapAnim=hint=0;carN=peopleN=0;
  pl.p={30.8f,2,27.8f};pl.yaw=-.88;pl.pitch=.15f;
  shot("build/stairs.ppm");
  pl.p={22.6f,2,-28.3f};pl.yaw=PI/2-.078f;pl.pitch=.32f;

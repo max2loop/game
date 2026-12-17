@@ -20,7 +20,7 @@ for use_relay in (0,1):
         code = host.stdout.readline().split()[1]
         guest = launch(exe,code,'guest')
         for p in (host,guest):
-            out = p.communicate(timeout=50)[0]
+            out = p.communicate(timeout=76)[0]
             print('relay' if use_relay else 'direct',p.returncode,out)
             assert p.returncode==0 and 'PASS' in out
     finally:
