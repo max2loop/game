@@ -5,6 +5,18 @@ void preview(){
  if(rooftop==bool(mapId))return;
  rooftop=mapId;reset(false);
 }
+void botSwitch(float x,float y,float w){
+ if(rule==FREE)return;
+ bool hot=hosting&&over(x,y,w,43);
+ if(hot&&click){click=false;if(setBots(!botsOn()))play(CLICK);}
+ bool on=botsOn();
+ U accent=on?orange:0xb6c4ce;
+ rect(x,y,w,43,hot?0x405463:hosting?0x283943:0x1d2b37);
+ text("Боты",x+13,y+28,18,snow);
+ text(on?"Вкл":"Выкл",x+w-67,y+28,17,accent,0,1);
+ rect(x+w-56,y+11,43,21,on?orange:0x586b77);
+ rect(x+w-(on?31:53),y+14,15,15,on?ink:snow);
+}
 void quickUI(){
  float x=mx(46,W*.058f);
  grad(0,0,x+750,H,0x07121b,.98,0);
@@ -20,11 +32,13 @@ void quickUI(){
   rect(x,y,495,58,on?0x31434c:hot?0x31404c:0x1e2d38);
   if(on)rect(x,y,5,58,orange);
   text(title(j),x+21,y+37,21,on?orange:snow);
-  text(j==FREE?"Соло":j==DM?"6 игроков":j==PLANT?"5 на 5":"2 на 2",x+474,y+37,17,faded,0,1);
+  text(j==FREE?"Соло":botChoice==0?"Тренировка":j==DM?"6 игроков":j==PLANT?"5 на 5":"2 на 2",x+474,y+37,17,faded,0,1);
   if(hot&&click){click=false;rule=j;play(CLICK);}
  }
- text(description(rule),x,647,19);
- text(rule==FREE?"Без соперников":roundMode()?"С ботами    /    F  Установка и обезвреживание":"С ботами    /    Возрождение через 2,5 с",x,684,17,faded);
+ botSwitch(x,663,187);
+ text(rule!=FREE&&!botsOn()?(roundMode()?"Тренируй установку и обезвреживание.":"Изучай карту в одиночку."):description(rule),x,640,19);
+ if(rule==FREE)text("Без соперников",x,691,17,faded);
+ else text(!botsOn()?"Без соперников":roundMode()?"F    Действие на точке":"Возрождение через 2,5 с",x+495,691,17,faded,0,1);
  if(button("Назад",x,736,183,2)){cancel();return;}
  if(button("Начать игру",x+199,736,289,1)||tap[13])startMatch();
  if(W>1110){
@@ -59,7 +73,8 @@ void lobbyUI(){
    status(rule==DUO?"В «Напарниках» максимум 4 игрока.":"В комнате максимум 10 игроков.");
  }
  text(num(cap()),x+257,455,23,orange,0,.5f);
- text(roundMode()?(rule==DUO?"2 на 2":"5 на 5"):"В комнате",x+648,454,18,faded,0,1);
+ botSwitch(x+364,425,185);
+ text(roundMode()&&botsOn()?(rule==DUO?"2 на 2":"5 на 5"):"Игроки",x+648,454,18,faded,0,1);
  text(num(count()),x+704,455,20,orange,0,1);text("/",x+715,455,18);text(num(cap()),x+773,455,20,snow,0,1);
  int row=0;
  for(int pass=0;pass<2;pass++)for(int j=0;j<NPLAY&&row<cap();j++)if(peers[j].here==(pass==0)){
@@ -73,21 +88,20 @@ void lobbyUI(){
   }else text("Свободно",xx+20,yy+24,17,0x8c9fa7);
  }
  if(rule==PLANT&&cap()<=6){
-  text("В матче всегда 5 на 5. Команды меняются сторонами каждый раунд.",x,641,18,faded);
+  text(botsOn()?"Боты дополнят команды до 5 на 5.":"Игроки разделятся на две команды. Вдвоём можно сыграть 1 на 1.",x,641,18,faded);
  }
  if(rule==DUO){
-  text("Вдвоём вы играете в одной команде против двух ботов.",x,603,18,snow);
-  text("Свободные места займут боты. При четырёх игроках ботов нет.",x,639,17,faded);
+  text(botsOn()?"Вдвоём вы играете в одной команде против двух ботов.":"Вдвоём вы играете друг против друга. Вчетвером — 2 на 2.",x,603,18,snow);
+  text("В этом режиме доступна только точка A.",x,639,17,faded);
  }
  if(button(hosting?"Закрыть комнату":"Выйти",x,697,315,2)){cancel();return;}
  if(hosting){
-  if(button("Начать игру",x+393,697,382,1)||tap[13]){
-   if(rule==DM&&count()<2)status("Нужно от двух игроков. Для игры с ботами выбери «Быстрая игра».");
-   else startMatch();
-  }
+  if(button("Начать игру",x+393,697,382,1)||tap[13])startMatch();
  }else text("Ждём старта от создателя",x+778,739,21,orange,0,1);
- const char* info=rule==PLANT&&count()<10?"Лимит включает создателя. Свободные места в командах займут боты.":
-  roundMode()?"Лимит включает создателя. Войти можно только до начала матча.":"Лимит включает создателя. По коду можно войти и после старта.";
+ const char* info=rule==FREE?"Лимит включает создателя. По коду можно войти и после старта.":
+  !botsOn()?"Только игроки. Для старта нужны хотя бы два человека, включая создателя.":
+  rule==DM?"Боты займут свободные места. Друзья могут заменить их по ходу матча.":
+  "Лимит включает создателя. Свободные места в командах займут боты.";
  text(notice[0]?notice:info,x,802,16,notice[0]?orange:faded);
 }
 void healthUI(int hp,float hurt){
@@ -167,6 +181,7 @@ void matchHUD(){
    const char* task=m.armed>=0?(attack?"Бомба установлена • Защити точку":"Бомба установлена • Обезвредь её"):
     attack?(m.carrier==me?(rule==DUO?"У тебя бомба • Иди к A":"У тебя бомба • Иди к A или B"):"Атака • Прикрой напарника"):
     rule==DUO?"Защита • Удерживай A":"Защита • Удерживай A и B";
+   if(soloTraining()&&m.armed>=0)task=m.waitRelease?"Отпусти F, чтобы перейти к обезвреживанию":"Тренировка • Обезвредь бомбу";
    if(!m.reason&&!dead())hintBox(task,123);
    if(!m.reason&&eligible(me)){
     hintBox(m.armed<0?"Удерживай F    Установить бомбу":"Удерживай F    Обезвредить бомбу",572);
@@ -178,7 +193,7 @@ void matchHUD(){
    if(self.shield>0)hintBox("Защита при возрождении",128);
   }
   rect(38,107,214,36,ink,.84,3);
-  text(rule==DM?"Бой насмерть":rule==DUO?"Напарники  2 × 2":"Закладка бомбы",54,132,17);
+  text(soloTraining()?"Тренировка":rule==DM?"Бой насмерть":rule==DUO?(count()==4?"Напарники  2 × 2":"Напарники"):"Закладка бомбы",54,132,17);
  }
  if(dead()&&!m.reason){
   if(roundMode()){
@@ -195,9 +210,9 @@ void matchHUD(){
   }
   bool win=m.winner==(rule==DM?me:self.team);
   rect(c-300,226,600,157,ink,.96,8);
-  text(m.winner<0?"НИЧЬЯ":win?(m.finished?"ПОБЕДА":"РАУНД ВЫИГРАН"):(m.finished?"ПОРАЖЕНИЕ":"РАУНД ПРОИГРАН"),c,294,46,win?0x61e6c6:orange,1,.5f);
-  text(m.reason==DISARMED?"Бомба обезврежена":m.reason==DETONATED?"Бомба взорвалась":m.reason==TIMEOUT?"Время вышло":m.reason==FORFEIT?"Команда вышла":m.reason==FRAG_LIMIT?"Набрано 15 очков":"Команда соперников выбыла",c,333,20,snow,0,.5f);
-  text(m.finished?(practice?"Возврат к выбору режима":"Возврат в лобби"):"Следующий раунд со сменой сторон",c,364,16,faded,0,.5f);
+  text(soloTraining()?(m.finished?"КОНЕЦ ТРЕНИРОВКИ":"КОНЕЦ РАУНДА"):m.winner<0?"НИЧЬЯ":win?(m.finished?"ПОБЕДА":"РАУНД ВЫИГРАН"):(m.finished?"ПОРАЖЕНИЕ":"РАУНД ПРОИГРАН"),c,294,46,win?0x61e6c6:orange,1,.5f);
+  text(m.reason==DISARMED?"Бомба обезврежена":m.reason==DETONATED?"Бомба взорвалась":m.reason==TIMEOUT?"Время вышло":m.reason==FORFEIT?"Команда вышла":m.reason==FRAG_LIMIT?"Набрано 15 очков":soloTraining()?"Ты выбыл":"Команда соперников выбыла",c,333,20,snow,0,.5f);
+  text(m.finished?(practice?"Возврат к выбору режима":"Возврат в лобби"):soloTraining()?"Следующая попытка":"Следующий раунд со сменой сторон",c,364,16,faded,0,.5f);
   rect(c-300,380,600*cut(m.intermission/(m.finished?6.f:4.f)),4,orange);
  }
  if(held[9])board();

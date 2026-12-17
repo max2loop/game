@@ -10,7 +10,7 @@ constexpr U teamColor[2]={0xff9842,0x42d8dc};
 struct Match {
  int wins[2],attacker,carrier,armed,working,winner,reason,leader;
  float remaining,progress,intermission;
- bool finished;
+ bool finished,waitRelease;
 };
 Match match;
 enum Outcome{RUNNING,ELIMINATION,TIMEOUT,DISARMED,DETONATED,FRAG_LIMIT,FORFEIT};
@@ -23,9 +23,17 @@ bool dead(){return me>=0&&playing&&unit[me].hp<=0;}
 bool enemy(int a,int b){return a!=b&&rule!=FREE&&(rule==DM||unit[a].team!=unit[b].team);}
 U jersey(int i){return roundMode()?teamColor[unit[i].team]:colors[i];}
 int roomLimit=NPLAY;
+// Until the host makes a choice, keep the original defaults for each mode.
+int botChoice=-1;
+bool botsOn(){return rule!=FREE&&(botChoice<0?(practice||roundMode()):botChoice!=0);}
+bool soloTraining(){return practice&&rule!=FREE&&!botsOn()&&count()==1;}
+bool setBots(bool on){
+ if(!hosting||playing||rule==FREE)return false;
+ botChoice=on;notice[0]=0;roster();return true;
+}
 int maxSeats(){return rule==DUO?4:NPLAY;}
 int cap(){return roomLimit<maxSeats()?roomLimit:maxSeats();}
-int matchSize(){return roundMode()?maxSeats():practice?count():cap();}
+int matchSize(){return practice?count():roundMode()&&botsOn()?maxSeats():cap();}
 bool setLimit(int n){
  if(!hosting||playing||practice||n<2||n>maxSeats()||n<count())return false;
  roomLimit=n;notice[0]=0;roster();return true;
@@ -34,18 +42,21 @@ int humans(){int n=0;for(auto& p:peers)if(p.here&&!p.bot)n++;return n;}
 void dropBots(){for(auto& p:peers)if(p.bot)p={};}
 void assign(){
  int n=0;
- for(int i=0;i<NPLAY;i++)if(peers[i].here){
+ // Keep human teams stable even if a bot fills a vacated low slot.
+ for(int pass=0;pass<2;pass++)for(int i=0;i<NPLAY;i++)if(peers[i].here&&peers[i].bot==bool(pass)){
   unit[i].team=n%2;n++;
  }
- if(rule==DUO&&humans()==2)for(int i=0;i<NPLAY;i++)if(peers[i].here)unit[i].team=peers[i].bot?1:0;
+ if(rule==DUO&&botsOn()&&humans()==2)for(int i=0;i<NPLAY;i++)if(peers[i].here)unit[i].team=peers[i].bot?1:0;
+}
+void makeBot(int i){
+ peers[i]={};unit[i]={};peers[i].here=peers[i].bot=true;
+ const char* names[]={"","BOT-FOX","BOT-JET","BOT-NEON","BOT-ZERO","BOT-LIME","BOT-ICE","BOT-AXEL","BOT-RAY","BOT-ONYX"};
+ copyStr(peers[i].name,names[i],12);
 }
 void addBots(){
- int total=roundMode()?maxSeats():practice?(rule==DM?6:1):0;
- for(int i=1;i<NPLAY&&count()<total;i++)if(!peers[i].here){
-  peers[i]={};peers[i].here=peers[i].bot=true;
-  const char* names[]={"","BOT-FOX","BOT-JET","BOT-NEON","BOT-ZERO","BOT-LIME","BOT-ICE","BOT-AXEL","BOT-RAY","BOT-ONYX"};
-  copyStr(peers[i].name,names[i],12);
- }
+ if(!botsOn())return;
+ int total=roundMode()?maxSeats():practice?6:cap();
+ for(int i=1;i<NPLAY&&count()<total;i++)if(!peers[i].here)makeBot(i);
 }
 void spawn(int i,bool revive=false){
  auto& peer=peers[i];auto& u=unit[i];
@@ -99,7 +110,8 @@ void spawn(int i,bool revive=false){
  peer.actor.player={p,{},yaw,pitch,0,true};
 }
 void initRound(){
- match.attacker=(match.wins[0]+match.wins[1])%2;
+ match.attacker=soloTraining()?0:(match.wins[0]+match.wins[1])%2;
+ match.waitRelease=false;
  match.carrier=match.armed=match.working=match.winner=match.leader=-1;
  match.reason=RUNNING;match.progress=match.intermission=0;match.finished=false;
  match.remaining=rule==DM?300:roundMode()?90:0;
@@ -159,7 +171,7 @@ bool eligible(int i){
  if(!peers[i].here||!unit[i].hp||match.reason||!roundMode())return false;
  auto& a=peers[i].actor;if(a.car>=0||!a.player.ground)return false;
  int s=atSite(a.player.p);
- return match.armed<0?(i==match.carrier&&s>=0):(unit[i].team!=match.attacker&&s==match.armed);
+ return match.armed<0?(i==match.carrier&&s>=0):((unit[i].team!=match.attacker||soloTraining())&&s==match.armed&&!match.waitRelease);
 }
 void finishRound(int winner,int why){
  if(match.reason)return;
@@ -199,9 +211,14 @@ void advanceRules(float dt){
  int atk=match.attacker,def=1-atk;
  int alive[2]={},total[2]={};
  for(int i=0;i<NPLAY;i++)if(peers[i].here){int t=unit[i].team;total[t]++;if(unit[i].hp)alive[t]++;}
- if(!total[0]||!total[1]){finishRound(total[0]?0:1,FORFEIT);return;}
- if(!alive[def]){finishRound(atk,ELIMINATION);return;}
- if(!alive[atk]&&match.armed<0){finishRound(def,ELIMINATION);return;}
+ if(soloTraining()){
+  if(!alive[atk]){finishRound(def,ELIMINATION);return;}
+  if(!unit[0].action)match.waitRelease=false;
+ }else{
+  if(!total[0]||!total[1]){finishRound(total[0]?0:1,FORFEIT);return;}
+  if(!alive[def]){finishRound(atk,ELIMINATION);return;}
+  if(!alive[atk]&&match.armed<0){finishRound(def,ELIMINATION);return;}
+ }
  if(!match.remaining){
   if(match.armed>=0){finishRound(atk,DETONATED);explode(site(match.armed)+up,10);}
   else finishRound(def,TIMEOUT);
@@ -218,8 +235,9 @@ void advanceRules(float dt){
   match.progress+=dt/(match.armed<0?2.5f:4.f);
   if(match.progress>=1){
    unit[use].kit.earn(300);
-   if(match.armed>=0){finishRound(def,DISARMED);return;}
+   if(match.armed>=0){finishRound(soloTraining()?atk:def,DISARMED);return;}
    match.armed=atSite(peers[use].actor.player.p);match.remaining=30;match.carrier=-1;
+   match.waitRelease=soloTraining();
    match.working=-1;match.progress=0;play(GLINT);
   }
  }

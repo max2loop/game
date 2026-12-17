@@ -14,16 +14,28 @@ int main(int argc,char** argv){
  if(host)assert(create(0x7f000001u,atoi(argv[2])!=0));else assert(join(argv[1]));
  for(int j=0;j<800&&waiting;j++){Net::poll(.01f);flush();usleep(2000);}
  assert(session&&!waiting);
- if(host)printf("ROOM %s\n",invite);
+ if(host){
+  rule=DM;mapId=1;
+  assert(!botsOn()&&setLimit(3)&&setBots(true));startMatch();
+  assert(count()==3&&humans()==1);
+  printf("ROOM %s\n",invite);
+ }
  int phase=0,frames=0;
+ bool takeover=false,duel=false,smallPlant=false;
  bool bought=false,wing=false,armed=false,disarmed=false,swapped=false,hp=false,down=false,regen=false;
  for(int k=0;k<2900;k++){
   if(!session)break;
   int oldRule=rule;
   Net::poll(.01f);
   if(!session){fprintf(stderr,"Closed host=%d k=%d phase=%d rule=%d notice=%s\n",host,k,phase,oldRule,notice);break;}
-  if(host&&phase==0&&humans()==2){
-   rule=DUO;mapId=1;startMatch();phase=1;frames=0;
+  if(host&&phase==0&&humans()==2&&frames>75){
+   lobby();rule=DUO;assert(setBots(false));startMatch();phase=5;frames=0;
+  }
+  if(host&&phase==5&&frames>60){
+   lobby();rule=PLANT;assert(!botsOn());startMatch();phase=6;frames=0;
+  }
+  if(host&&phase==6&&frames>60){
+   lobby();rule=DUO;assert(setBots(true));startMatch();phase=1;frames=0;
   }
   if(playing){
    if(host&&phase==1&&frames>60){
@@ -34,7 +46,7 @@ int main(int argc,char** argv){
     poseAt(0,site(1));poseAt(1,site(1)+east*3);
    }
    if(host&&phase==2&&swapped&&frames>1180){
-    lobby();rule=DM;mapId=1;startMatch();phase=3;frames=0;
+    lobby();rule=DM;mapId=1;assert(setBots(false));startMatch();phase=3;frames=0;
     poseAt(1,{-30,DECK,6},0,-.11f);poseAt(0,{-30,DECK,-6});
    }
    held['F']=rule==PLANT&&(host?match.armed<0:match.armed>=0);
@@ -43,6 +55,14 @@ int main(int argc,char** argv){
    if(rule==DM&&!host&&gameTime>1.9f&&gameTime<3.5f&&frames%28==0)tap[1]=true;
    tick(.01f);frames++;
    if(gotState){
+    if(rule==DM&&botsOn()&&humans()==2){
+     assert(count()==3&&!peers[1].bot&&peers[2].bot&&unit[1].kit.cash==1000);
+     takeover=true;
+    }
+    if(roundMode()&&!botsOn()){
+     assert(humans()==2&&count()==2&&unit[0].team!=unit[1].team&&!match.reason);
+     if(rule==DUO)duel=true;else smallPlant=true;
+    }
     if(rule==DUO&&rooftop&&count()==4&&unit[0].team==unit[1].team&&peers[2].bot&&peers[3].bot)wing=true;
     if(rule==PLANT&&match.armed==1){
      int a=0,b=0;for(int j=0;j<NPLAY;j++)if(peers[j].here)(unit[j].team?b:a)++;
@@ -58,7 +78,8 @@ int main(int argc,char** argv){
    if(host&&phase==3&&frames>640){phase=4;lobby();frames=0;}
   }else if(phase==4||(!host&&regen)){
    printf("wing %d armed %d defuse %d swap %d damage %d out %d respawn %d\n",wing,armed,disarmed,swapped,hp,down,regen);
-   assert(bought&&wing&&armed&&disarmed&&swapped&&hp&&down&&regen);
+   assert(takeover&&duel&&smallPlant&&bought&&wing&&armed&&disarmed&&swapped&&hp&&down&&regen);
+   puts("Bot replacement, 1v1 without bots and re-enabling bots passed");
    if(host)usleep(150000);
    stop();puts("PASS");return 0;
   }

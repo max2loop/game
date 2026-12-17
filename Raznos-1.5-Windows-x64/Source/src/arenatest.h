@@ -6,7 +6,11 @@ int main(){
  initEGL();startRender();initUI();reset(false);
  press(235,390);assert(Net::practice);
  stepFrame(.01f);press(301,372);assert(Net::rule==Net::PLANT&&rooftop);
- snap("build/quick.ppm");press(477,763);assert(mode==PLAY&&Net::count()==10);
+ snap("build/quick.ppm");press(205,688);assert(!Net::botsOn());
+ snap("build/quicksolo.ppm");press(477,763);assert(mode==PLAY&&Net::count()==1&&Net::soloTraining());
+ for(int j=0;j<90;j++)Net::tick(.01f);
+ assert(!Net::match.reason);Net::lobby();assert(!Net::botsOn());
+ press(221,680);assert(Net::botsOn());press(477,763);assert(mode==PLAY&&Net::count()==10);
  for(int j=0;j<90;j++)Net::tick(.01f);
  snap("build/arena.ppm");
  assert(weapon==SIDEARM);
@@ -38,9 +42,16 @@ int main(){
  for(int j=0;j<Net::NPLAY;j++)if(Net::peers[j].here){auto p=Net::peers[j].actor.player.p;printf("spawn %d %.1f %.1f %.1f\n",j,p.x,p.y,p.z);}
  for(int j=0;j<175;j++)Net::tick(.01f);
  snap("build/dm.ppm");
- Net::cancel();Net::openMenu();Net::create(0x7f000001,false);Net::admit(1,"HARBOUR");
+ Net::cancel();Net::openMenu();Net::create(0x7f000001,false);
+ press(687,322);press(878,442);assert(!Net::botsOn());press(995,731);
+ assert(mode==LOBBY_SCREEN&&!Net::playing&&Net::notice[0]);
+ press(878,442);assert(Net::botsOn());Net::admit(1,"HARBOUR");
  press(881,339);press(983,386);assert(Net::rule==Net::DUO&&Net::mapId==1);
  snap("build/duo.ppm");
+ press(885,442);assert(!Net::botsOn()&&Net::unit[0].team!=Net::unit[1].team);
+ snap("build/duooff.ppm");press(991,729);
+ assert(Net::playing&&Net::count()==2&&!Net::match.reason);
+ Net::lobby();assert(!Net::botsOn());press(886,448);assert(Net::botsOn());
  press(687,322);assert(Net::rule==Net::PLANT&&Net::cap()==10);
  press(604,445);assert(Net::cap()==9);press(721,445);assert(Net::cap()==10);
  for(int i=2;i<10;i++)Net::admit(i,"");

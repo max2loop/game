@@ -60,7 +60,7 @@ void defaults(int i){
 #include "match.h"
 #include "bots.h"
 void stop(const char* why=nullptr){
- rooftop=practice=false;mapId=rule=0;roomLimit=NPLAY;watch=-1;match={};memset(unit,0,sizeof(unit));
+ rooftop=practice=false;mapId=rule=0;roomLimit=NPLAY;botChoice=-1;watch=-1;match={};memset(unit,0,sizeof(unit));
  if(listener!=invalid){closeFd(listener);listener=invalid;}
  for(auto& l:links)l.close();
  session=waiting=playing=hosting=false;me=-1;activeSlot=0;relay=false;
@@ -82,7 +82,7 @@ void broadcast(int kind,const Packet& p){
 }
 void roster(){
  if(!playing)assign();
- msg.init();msg.w(rule);msg.w(mapId);msg.w(cap());
+ msg.init();msg.w(rule);msg.w(mapId);msg.w(cap());msg.w(botsOn());
  for(int i=0;i<NPLAY;i++){msg.w(peers[i].here);msg.w(peers[i].bot);msg.w(unit[i].team);msg.writeName(peers[i].name);}
  broadcast(ROSTER,msg);
 }
@@ -108,6 +108,9 @@ void beginRound(){
  if(hosting){msg.init();broadcast(START,msg);}
 }
 void startMatch(){
+ if(hosting&&!practice&&rule!=FREE&&!botsOn()&&humans()<2){
+  status("Без ботов нужно хотя бы два игрока. Пригласи друга или включи ботов.");return;
+ }
  match={};
  for(int i=0;i<NPLAY;i++){int team=unit[i].team;unit[i]={};unit[i].team=team;}
  if(hosting){addBots();assign();roster();}
@@ -145,16 +148,30 @@ bool join(const char* code){
  if(!readyNet()||!dial(ip))return false;
  session=true;keepTimer=0;hello(JOIN);return true;
 }
+void clearSlot(int i){
+ int c=peers[i].actor.car;if(playing&&c>=0&&c<carN){cars[c].speed=0;cars[c].parked=true;}
+ for(auto& r:rockets)if(r.life>0&&r.owner==i)r.owner=-1;
+ for(int j=0;j<np;j++)if(pendingOwner[j]==i)pendingOwner[j]=-1;
+ peers[i]={};unit[i]={};minds[i]={};
+}
 void removePeer(int i){
  if(!peers[i].here||peers[i].bot)return;
- int c=peers[i].actor.car;if(playing&&c>=0&&c<carN){cars[c].speed=0;cars[c].parked=true;}
- peers[i]={};unit[i]={};roster();
+ clearSlot(i);
+ if(playing&&!practice&&rule==DM&&botsOn()&&!match.reason){
+  makeBot(i);spawn(i,true);
+ }
+ roster();
 }
 void admit(int i,const char* n){
- if((playing&&roundMode())||count()>=cap()){
+ if((playing&&roundMode())||humans()>=cap()){
   msg.init();msg.w(playing&&roundMode()?2:1);sendTo(i,ERRORMSG,msg);
   if(!relay){links[i].flush();links[i].failed=true;}
   return;
+ }
+ // A joining friend takes a bot's place, including when slot IDs have gaps.
+ if(peers[i].bot)clearSlot(i);
+ else if(playing&&rule==DM&&count()>=cap()){
+  for(int j=NPLAY-1;j>0;j--)if(peers[j].bot){clearSlot(j);break;}
  }
  peers[i]={};unit[i]={};peers[i].here=true;playerName(i,n);spawn(i,playing);
  msg.init();msg.w(i);sendTo(i,WELCOME,msg);roster();
@@ -406,8 +423,9 @@ bool process(int idx,int kind,int slot,Packet& p){
   if(kind==INPUT&&p.n==14){if(playing&&peers[i].here)readInput(i,p);return true;}
   return false;
  }
- if(kind==ROSTER&&p.n==3+15*NPLAY){
-  rule=p.r();mapId=p.r();roomLimit=p.r();if(rule>DM||mapId>1||roomLimit<2||roomLimit>maxSeats())return false;
+ if(kind==ROSTER&&p.n==4+15*NPLAY){
+  rule=p.r();mapId=p.r();roomLimit=p.r();botChoice=p.r();
+  if(rule>DM||mapId>1||roomLimit<2||roomLimit>maxSeats()||botChoice>1)return false;
   for(int j=0;j<NPLAY;j++){
    peers[j].here=p.r()!=0;peers[j].bot=p.r()!=0;unit[j].team=p.r();
    if(unit[j].team>1)return false;p.readName(peers[j].name);

@@ -18,6 +18,43 @@ void place(int i,V p,float yaw=0,float pitch=0){
  a.player={p,{},yaw,pitch,0,true};a.change=0;a.firing=0;
  if(!i)a.use();
 }
+void verifyBots(){
+ for(int r=PLANT;r<=DM;r++){
+  localLobby();rule=r;
+  assert(botsOn()&&setBots(false));
+  startMatch();step(50);
+  assert(count()==1&&soloTraining()&&!match.reason&&!setBots(true));
+  if(roundMode()){
+   place(0,site(0));held['F']=true;step(270);
+   assert(match.armed==0&&match.waitRelease&&!match.progress);
+   held['F']=false;step(2);assert(eligible(0));
+   held['F']=true;step(410);held['F']=false;
+   assert(match.reason==DISARMED&&match.winner==0);
+   step(410);assert(match.attacker==0&&match.carrier==0&&!match.reason);
+  }
+  lobby();assert(!botsOn());assert(setBots(true));startMatch();
+  assert(count()==(r==DM?6:r==DUO?4:10));lobby();assert(count()==1);
+  practice=false;assert(setBots(false));startMatch();
+  assert(!playing&&notice[0]);
+  // Use peer IDs with gaps to check balancing, late joins, and replacement.
+  admit(4,"GUEST");startMatch();step(20);
+  assert(count()==2&&humans()==2&&!match.reason&&!botsOn());
+  if(roundMode())assert(unit[0].team!=unit[4].team);
+  lobby();assert(setLimit(3));assert(setBots(true));startMatch();
+  assert(count()==(r==DM?3:r==DUO?4:10));
+  if(r==PLANT)assert(unit[0].team!=unit[4].team);
+  if(r==DUO)assert(unit[0].team==unit[4].team);
+  if(r==DM){
+   assert(peers[1].bot);admit(3,"NEW");assert(!peers[1].here&&humans()==3&&count()==3);
+   removePeer(4);assert(peers[4].bot&&humans()==2&&count()==3);
+   admit(4,"BACK");assert(!peers[4].bot&&humans()==3&&count()==3&&unit[4].kit.cash==1000);
+  }
+  lobby();assert(count()==humans());
+ }
+ localLobby();rule=FREE;assert(!botsOn()&&!setBots(true));
+ startMatch();assert(count()==1&&!soloTraining());
+ puts("Bot toggle, solo training, team balance and replacement passed");
+}
 void verify(){
  for(int level=0;level<2;level++)for(int r=0;r<=3;r++){
   int n=r==DUO?4:NPLAY;
@@ -120,7 +157,7 @@ void playBots(){
 }
 int main(int argc,char** argv){
  setbuf(stdout,nullptr);
- if(argc==1)verify();
+ if(argc==1){verifyBots();verify();}
  playBots();
  stop();
 }
