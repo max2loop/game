@@ -7,7 +7,7 @@ int main(){
  shotUI("build/online-menu.ppm");pressUI(235,478);assert(mode==ROOMS);
  Net::localChoice=Net::addressCount-1;Net::typing('M');Net::typing('A');Net::typing('X');shotUI("build/create.ppm");
  pressUI(760,234);shotUI("build/through.ppm");pressUI(508,229);pressUI(987,741);
- assert(mode==LOBBY_SCREEN);pressUI(1055,258);assert(Net::copied);
+ assert(mode==LOBBY_SCREEN);pressUI(1055,226);assert(Net::copied);
  shotUI("build/room.ppm");Net::cancel();Net::openMenu();pressUI(1093,239);pressUI(1039,482);
  U ip;bool via;Net::Key k;assert(Net::decode(Net::typedCode,ip,k,via));shotUI("build/code.ppm");
  Net::create(0x7f000001,false);Net::admit(1,"HARBOUR");Net::admit(2,"ALEX");Net::admit(3,"FROST");Net::admit(5,"START");

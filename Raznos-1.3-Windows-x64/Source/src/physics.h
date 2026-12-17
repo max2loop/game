@@ -19,7 +19,7 @@ int weapon=1,ammo[3],frags,nearCar;
 float reload;
 constexpr int mags[]={12,30,1};
 constexpr float reloadSecs[]={1.04,1.43,1.65};
-struct Missile{V p,v;float life;};Missile rockets[6];
+struct Missile{V p,v;float life;int owner;};Missile rockets[6];
 struct Beam{V a,b;float t;};Beam beams[12];int beamPtr;
 void emit(V p,V v,float life,float size,U c,int kind=0){
  dust[(dustPtr++)%2200]={p,v,life,life,size,rr(3),rr(6),c&0xffffff,kind};
@@ -34,7 +34,7 @@ int flagged[11000],nf;
 int queueBFS[T];U seen[T],stamp;
 V lastBlast;float structuralClock;
 void removeBlock(int x,int y,int z){
- int i=id(x,y,z);if(!cells[i]||y<=0)return;
+ int i=id(x,y,z);if(!cells[i]||y<=0||cells[i]>>24==8)return;
  if(Net::playing&&Net::hosting)Net::record(i);cells[i]=0;mark(x,z);score++;
  if(nf<11000)flagged[nf++]=i;
 }
@@ -54,7 +54,7 @@ void checkSupports(){
   if(!connectedNeighbor(flagged[a],k)||!cells[s]||(seen[s]&0x7fffffffu)==stamp||s<2*L)continue;
   int tail=1;bool supported=false;queueBFS[0]=s;seen[s]=stamp;
   for(int h=0;h<tail&&!supported;h++){
-   int u=queueBFS[h];if(u<2*L){supported=true;break;}
+   int u=queueBFS[h];if(u<2*L||cells[u]>>24==8){supported=true;break;}
    for(int j=0;j<6;j++){
     int t=u+offsets[j];if(!connectedNeighbor(u,j)||!cells[t]||seen[t]==stamp)continue;
     if(seen[t]==(stamp|0x80000000u)){supported=true;break;}
@@ -82,7 +82,8 @@ void checkSupports(){
  }
  nf=0;
 }
-struct Ray{float d;V p,n;int i,car,train;int person=-1;};
+struct Ray{float d;V p,n;int i,car,train;int person=-1,enemy=-1;bool head=false;};
+namespace Net{void intercept(Ray&,V,V,int);void directHit(int,bool);}
 float hitBox(V a,V d,V e){
  float t0=0,t1=999;
  for(int k=0;k<3;k++){
@@ -123,7 +124,7 @@ Ray ray(V p,V d,float length,bool vehicles=true){
    t=hitBox({dot(q,vx),q.y,dot(q,vz)},{dot(d,vx),d.y,dot(d,vz)},{2,1.65,4.2});
    if(t<r.d)r={t,p+d*t,-d,-1,i,-1};
   }
-  for(int i=0;i<6;i++){
+  if(!rooftop)for(int i=0;i<6;i++){
    t=hitBox(p-xyz(trainX-i*23,16.3f-carDrop[i],RAIL+.5f),d,{11.4,3.35,3.1});
    if(t<r.d)r={t,p+d*t,-d,-1,-1,i};
   }
@@ -172,8 +173,15 @@ void alert(V p,float range){
   V d=a.p-p;if(d.len2()<range*range){a.panic=2+rf()*3;a.yaw=atan2(d.x,-d.z);}
  }
 }
-V pending[128];int np;
-void explode(V p,float radius){
+V pending[128];int pendingOwner[128],np;
+void soloDamage(int value){
+ if(!soloHP||value<=0)return;
+ soloHP=soloHP<=value?0:soloHP-value;soloFlash=.42f;
+ if(!soloHP)soloSpawn=2.5f;
+}
+void explode(V p,float radius,int owner=-1){
+ if(Net::playing&&Net::hosting)Net::blastDamage(p,radius,owner);
+ else if(!Net::playing&&mode==PLAY)soloDamage(int(139*cut(1-(pl.p+up*2-p).len()/(radius*1.52f))));
  if(Net::playing&&Net::hosting)Net::effect(3,p,uni(radius));
  float dist=(pl.p-p).len();play(BOOM,cut(44/mx(1,dist),.19,1));
  shake=mx(shake,cut(2.4f/(1+dist*.12f),.08,1.2));flare=p;power=4;lastBlast=p;
@@ -190,10 +198,10 @@ void explode(V p,float radius){
    a.hp=0;a.speed=0;a.parked=true;
    a.momentum=(a.p+up-p).unit()*14.f+up*(14+rf()*5);a.spin=rr(5.5);
    if(i==driving)leaveCar(i,true);
-   chips(a.p+up,a.paint,32,14);if(l>4&&np<128)pending[np++]=a.p+up;
+   chips(a.p+up,a.paint,32,14);if(l>4&&np<128){pendingOwner[np]=owner;pending[np++]=a.p+up;}
   }
  }
- if(ab(p.z-RAIL)<radius&&p.x<trainX+12&&p.x>trainX-128&&ab(p.y-15)<radius){
+ if(!rooftop&&ab(p.z-RAIL)<radius&&p.x<trainX+12&&p.x>trainX-128&&ab(p.y-15)<radius){
   trainBroken=int(cut((trainX+11-p.x)/23,0,5));derailed=true;
  }
  int a=fl(p.x),b=fl(p.y),c=fl(p.z),r=radius+1;bool barrel=false;
@@ -201,7 +209,7 @@ void explode(V p,float radius){
   U col=get(x,y,z);if(y<1||!col)continue;
   V q=pos(x,y,z),dir=q-p;float l=dir.len();
   if(l>radius+rr(.82f))continue;
-  if((col>>24)==BARREL&&!barrel&&l>3&&np<128){barrel=true;pending[np++]=q;}
+  if((col>>24)==BARREL&&!barrel&&l>3&&np<128){barrel=true;pendingOwner[np]=owner;pending[np++]=q;}
   if(ri(4)==0)emit(q,dir.unit()*(6+rf()*22)+noise(5)+up*7,1+rf()*3,.25f+rf()*.63f,col);
   removeBlock(x,y,z);
  }
@@ -212,15 +220,15 @@ void explode(V p,float radius){
 }
 void tickCosmetics(float dt);
 void tickBits(float dt){
- if(np&&delay<=0){explode(pending[--np],6);delay=.13f;}
+ if(np&&delay<=0){--np;explode(pending[np],6,pendingOwner[np]);delay=.13f;}
  structuralClock-=dt;
  if(structuralClock<=0&&nf){checkSupports();structuralClock=.09;}
  for(auto& r:rockets)if(r.life>0){
-  r.life-=dt;V d=r.v.unit();float dist=r.v.len()*dt;Ray a=ray(r.p,d,dist);
-  if(a.d<dist){r.life=0;if(a.person>=0)knockDown(a.person,d);explode(a.p,9.3f);}
+  r.life-=dt;V d=r.v.unit();float dist=r.v.len()*dt;Ray a=ray(r.p,d,dist);if(Net::playing)Net::intercept(a,r.p,d,r.owner);
+  if(a.d<dist){r.life=0;if(a.person>=0)knockDown(a.person,d);explode(a.p,9.3f,r.owner);}
   else{
    emit(r.p,noise(1),.51,.49,0x9b9792,1);r.p+=r.v*dt;r.v.y-=4*dt;
-   if(r.life<=0)explode(r.p,8);
+   if(r.life<=0)explode(r.p,8,r.owner);
   }
  }
  tickCosmetics(dt);

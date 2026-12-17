@@ -182,7 +182,7 @@ void render(){
  for(int i=0;i<N*N;i++)if(dirty[i])bake(i);
  upload();
  glEnable(CULL);glEnable(DEPTH);glDisable(BLEND);
- V center=eye-view.z*35;center.y=14;center.x=fl(center.x);center.z=fl(center.z);
+ V center=eye-view.z*35;center.y=rooftop?DECK+6:14;center.x=fl(center.x);center.z=fl(center.z);
  lightVP=lightCamera(sun,center,113);
  float aspect=float(sw)/sh,h=tan(lens*.5);
  for(int pass=shadows?0:1;pass<2;pass++){

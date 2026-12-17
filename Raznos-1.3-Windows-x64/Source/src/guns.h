@@ -1,7 +1,7 @@
 #pragma once
 #include "game.h"
 void weaponView(){
- if(driving>=0||mode==ROOMS||mode==LOBBY_SCREEN||mode==MENU||((mode==SETTINGS||mode==HOW)&&backTo==MENU))return;
+ if((Net::playing?Net::dead():!soloHP)||driving>=0||mode==ROOMS||mode==LOBBY_SCREEN||mode==MENU||((mode==SETTINGS||mode==HOW)&&backTo==MENU))return;
  nb=0;
  float rel=reload>0?sn(PI*reload/reloadSecs[weapon]):0;
  float drop=swapAnim*swapAnim*5+rel*.13f+sprint*.09f;

@@ -1,0 +1,103 @@
+#include "ui.h"
+#include <cassert>
+void capture(bool f){locked=f;}
+void fullscreen(){}
+void fatal(const char* x){fprintf(stderr,"%s\n",x);exit(1);}
+using namespace Net;
+void step(int n){
+ for(int i=0;i<n;i++){tick(.01f);memset(tap,0,256);mdx=mdy=0;}
+}
+void setup(int r,int level,int n){
+ localLobby();rule=r;mapId=level;
+ for(int i=1;i<n;i++){peers[i].here=true;playerName(i,"");}
+ startMatch();
+ memset(held,0,sizeof(held));memset(tap,0,sizeof(tap));
+}
+void place(int i,V p,float yaw=0,float pitch=0){
+ auto& a=peers[i].actor;
+ a.player={p,{},yaw,pitch,0,true};a.change=0;a.firing=0;
+ if(!i)a.use();
+}
+void verify(){
+ for(int level=0;level<2;level++)for(int r=0;r<=3;r++){
+  int n=r==DUO?4:8;
+  setup(r,level,n);
+  for(int i=0;i<n;i++){
+   V p=peers[i].actor.player.p;
+   assert(unit[i].hp==100&&clearFeet(p));
+   for(int j=0;j<i;j++)if((p-peers[j].actor.player.p).len()<1.45f){
+    printf("Spawn overlap level %d mode %d slots %d/%d\n",level,r,i,j);assert(false);
+   }
+  }
+  writeState();assert(readState(msg));
+  printf("Distinct spawns, map %d rule %d\n",level,r);
+ }
+ setup(PLANT,1,4);
+ assert(match.carrier==0&&sites()==2);
+ place(0,site(0));held['F']=true;step(100);
+ assert(match.progress>.34f&&match.armed<0);
+ held['F']=false;step(2);assert(match.progress==0);
+ damage(0,101,1);step(2);assert(dead()&&match.carrier==2&&spectator()&&watch==2);
+ place(2,site(1));peers[2].command.heldBits=1<<15;step(260);
+ assert(match.armed==1&&match.carrier<0&&match.remaining<30);
+ damage(2,101,1);step(2);assert(match.reason==0);
+ place(1,site(1));peers[1].command.heldBits=1<<15;step(405);
+ assert(match.reason==DISARMED&&match.wins[1]==1);
+ step(408);assert(!match.reason&&unit[0].hp==100&&match.attacker==1&&match.wins[1]==1);
+ place(1,site(0));peers[1].command.heldBits=1<<15;step(260);
+ assert(match.armed==0);match.remaining=.03f;step(5);
+ assert(match.reason==DETONATED&&match.wins[1]==2);
+ step(410);assert(match.attacker==0);match.remaining=.02f;step(4);
+ assert(match.finished&&match.reason==TIMEOUT&&match.wins[1]==3);
+ step(610);assert(mode==LOBBY_SCREEN&&!playing);
+ puts("Plant, cancellation, handoff, spectate, defuse, timer, detonation, role swap and match result passed");
+ setup(DUO,1,2);assert(unit[0].team==unit[1].team&&unit[2].team==unit[3].team&&peers[2].bot&&count()==4);
+ assert(sites()==1&&atSite(site(1))<0);
+ damage(0,99,1);assert(unit[0].hp==100);damage(2,100,0);damage(3,120,1);step(1);
+ assert(match.reason==ELIMINATION&&match.wins[0]==1);
+ setup(DM,1,8);
+ for(auto& u:unit)u.shield=0;
+ place(0,{-30,DECK,5},0,-.11f);place(1,{-30,DECK,-5});
+ tap[1]=true;step(2);
+ assert(unit[1].hp==75);
+ step(12);peers[0].actor.player.pitch=0;tap[1]=true;step(2);assert(unit[1].hp==25);
+ fill(-31,DECK,0,2,4,1,steel);step(15);tap[1]=true;step(2);assert(unit[1].hp==25&&score>=1);
+ fill(-31,DECK,0,2,4,1,0);step(15);tap[1]=true;step(2);
+ assert(!unit[1].hp&&unit[0].kills==1&&unit[1].losses==1);step(260);
+ assert(unit[1].hp==100&&unit[1].shield>0);
+ damage(1,100,0);assert(unit[1].hp==100);step(180);
+ unit[0].kills=14;damage(1,100,0);step(1);
+ assert(match.finished&&match.winner==0&&match.reason==FRAG_LIMIT);
+ puts("Wingman, buddy team, friendly fire, body and head hits, occlusion, respawn and 15 points passed");
+ setup(FREE,1,1);
+ place(0,{48,DECK,0});step(105);assert(dead());step(265);
+ assert(unit[0].hp==100&&pl.p.y>=DECK);
+ explode(pl.p+up,9,0);assert(dead());assert(get(0,DECK-1,0));
+ puts("Fall and explosion damage passed");
+}
+void playBots(){
+ for(int level=1;level>=0;level--)for(int r=1;r<=3;r++){
+  setup(r,level,1);
+  printf("AI map=%d rule=%d\n",level,r);
+  int maxKills=0;
+  for(int i=1;i<=3600&&playing;i++){
+   step(1);
+   if(i%600==0){
+    int total=0;
+    for(int j=0;j<count();j++){
+     auto p=peers[j].actor.player.p;total+=unit[j].kills;
+     printf(" %d:(%.1f,%.1f) [%d]",j,p.x,p.z,unit[j].hp);
+    }
+    printf(" K%d armed=%d result=%d\n",total,match.armed,match.reason);
+    if(total>maxKills)maxKills=total;
+   }
+  }
+  if(r==DM)assert(maxKills>0);
+ }
+}
+int main(int argc,char** argv){
+ setbuf(stdout,nullptr);
+ if(argc==1)verify();
+ playBots();
+ stop();
+}

@@ -3,7 +3,7 @@
 float sprint,fireClock,carCam,footClock,resetPrompt;
 int mouseTap;
 void reset(bool task){
- makeCity();challenge=task;remain=150;gameTime=0;
+ if(rooftop)makeRoof();else makeCity();soloHP=100;soloFlash=soloSpawn=0;challenge=task;remain=150;gameTime=0;
  pl={{4,1.02,13},{},.16,.101,0,true};
  for(int i=0;i<3;i++)ammo[i]=mags[i];
  weapon=1;frags=score=nf=np=0;nearCar=-1;hint=7;
@@ -108,7 +108,7 @@ void movePlayer(float dt){
  }
  V q=pl.p+up*(pl.v.y*dt);pl.ground=false;
  if(body(q)|| (pl.v.y<=0&&body(q-up*.006f))){
-  if(pl.v.y<=0){pl.ground=true;if(pl.v.y< -11)play(STEP);pl.p.y=fl(pl.p.y+.025f);}
+  if(pl.v.y<=0){pl.ground=true;if(pl.v.y< -11)play(STEP);if(pl.v.y< -29){if(Net::playing)Net::landing(pl.v.y);else soloDamage(int((-pl.v.y-29)*3));}pl.p.y=fl(pl.p.y+.025f);}
   pl.v.y=0;
  }else pl.p=q;
  if(pl.p.y< -2||body(pl.p)){pl.p.y+=1.02;pl.v.y=0;}
@@ -119,6 +119,7 @@ void movePlayer(float dt){
  if(pl.ground&&moving&&speed>2&&footClock<=0){footClock=.38f-sprint*.13f+pl.crouch*.18f;play(STEP,.46f-.2f*pl.crouch);}
 }
 void traffic(float dt,bool active){
+ if(rooftop){rumble=0;return;}
  trainHorn-=dt;
  for(int i=0;i<6;i++){
   int x=fl(trainX-23*i);
@@ -268,17 +269,17 @@ void shooting(float dt){
  pl.pitch=cut(pl.pitch+(weapon==1?.009f:.024f)*(1-aim*.38f),-1.49,1.49);
  if(weapon==2){
   if(Net::playing&&Net::hosting)Net::effect(2,start,p+d);
-  for(auto& a:rockets)if(a.life<=0){a={p,d*93,4.4};break;}
+  for(auto& a:rockets)if(a.life<=0){a={p,d*93,4.4,Net::activeSlot};break;}
  }else{
   emit(start,right*5+up*3+noise(),1.1,.105,0xeabd55);
-  Ray a=ray(p,d,310);if(Net::playing&&Net::hosting)Net::effect(weapon,start,a.p);beams[beamPtr++%12]={start,a.p,.042};
-  if(a.person>=0){
+  Ray a=ray(p,d,310);if(Net::playing)Net::intercept(a,p,d,Net::activeSlot);if(Net::playing&&Net::hosting)Net::effect(weapon,start,a.p);beams[beamPtr++%12]={start,a.p,.042};
+  if(a.enemy>=0){Net::directHit(a.enemy,a.head);hitMark=.14f;}else if(a.person>=0){
    knockDown(a.person,d);hitMark=.1;
   }else if(a.i>=0){
    U col=cells[a.i];V b=a.p+a.n*.13;chips(b,col,7,5);hitMark=.1;
    if(cy(a.i)>0){
     lastBlast=a.p;removeBlock(cx(a.i),cy(a.i),cz(a.i));
-    if((col>>24)==BARREL)explode(b,6.45);
+    if((col>>24)==BARREL)explode(b,6.45,Net::activeSlot);
     if((col>>24)==GLASS){
      play(CHIP);for(int k:offsets){
       int j=a.i+k;if(U(j)<T&&(cells[j]>>24)==GLASS&&ri(3))removeBlock(cx(j),cy(j),cz(j));
@@ -287,7 +288,7 @@ void shooting(float dt){
    }
   }else if(a.car>=0){
    auto& c=cars[a.car];chips(a.p,c.paint,7,6);hitMark=.09;
-   if(c.hp>0&&(c.hp-=weapon?1:1.5f)<=0){c.hp=1;explode(c.p+up*2,6.2f);}
+   if(c.hp>0&&(c.hp-=weapon?1:1.5f)<=0){c.hp=1;explode(c.p+up*2,6.2f,Net::activeSlot);}
   }else if(a.train>=0){chips(a.p,amber,9,7);hitMark=.09;}
  }
  alert(p,26);
@@ -308,7 +309,14 @@ void update(float dt){
  if(mode!=PLAY)return;
  gameTime+=dt;
  power=mx(0,power-dt*6.2);delay-=dt;
- updateActor(dt);
+ soloFlash=mx(0,soloFlash-dt);
+ if(soloHP>0)updateActor(dt);
+ else if((soloSpawn-=dt)<=0){
+  if(driving>=0){cars[driving].speed=0;cars[driving].parked=true;}
+  driving=nearCar=-1;engine=aim=reload=shake=kick=walkAmt=sprint=0;soloHP=100;
+  V spot={4,1,13};if(!clearFeet(spot))for(int j=1;j<100;j++){V q=spot+side(2.4f*j)*(.5f*j);if(clearFeet(q)){spot=q;break;}}
+  pl={spot,{},.16f,.101f,0,true};for(int i=0;i<3;i++)ammo[i]=mags[i];
+ }
  traffic(dt,true);tickBits(dt);
  if(driving<0){
   int i=carContact(pl.p,heightNow());
@@ -323,8 +331,12 @@ void update(float dt){
 void scene(){
  nb=0;
  if(mode==MENU||mode==ROOMS||mode==LOBBY_SCREEN||((mode==SETTINGS||mode==HOW)&&backTo==MENU)){
+  if(rooftop){
+   eye={46+sn(tm*.1f)*6,65,57};view=frame(eye,-.48f+sn(tm*.1f)*.03f,-.41f);lens=64*PI/180;
+  }else{
   eye={6.6f+sn(tm*.15f)*1.5f,10.2f+cs(tm*.23f)*.38f,13};
-  view=frame(eye,-.285f+.018f*sn(tm*.19f),.046);lens=64*PI/180;
+  view=frame(eye,-.285f+.018f*sn(tm*.19f),.046);lens=64*PI/180;}
+ }else if(Net::playing&&Net::spectator()){
  }else if(driving>=0){
   Car& a=cars[driving];V p=a.p+up*5;V dir=-look();
   float dis=mn(17,ray(p,dir,18,false).d-.43f);
@@ -334,5 +346,5 @@ void scene(){
   view=frame(eye,pl.yaw+Net::lookOffset.x+rr(.013)*shake,cut(pl.pitch+Net::lookOffset.y+rr(.017)*shake,-1.48,1.48)).roll(.0037f*sn(pl.step)*walkAmt);
   lens=(fov-aim*24+sprint*4)*PI/180;
  }
- details();drawBits();if(Net::playing)Net::drawPlayers();render();
+ details();drawBits();if(Net::playing){Net::drawPlayers();Net::drawObjective();}render();
 }

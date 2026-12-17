@@ -105,19 +105,20 @@ void menu(){
  text("РАЗНОС",x-3,295,159,0x0c131d,1,0,-1,.74,.12f);
  text("РАЗНОС",x,289,159,snow,1,0,-1,1,.12f);
  float end=x+width("РАЗНОС",159,1,-1);rect(end+11,262,27,27,orange,1,4);
- if(button("Играть",x,365,364,1)||tap[13])beginPlay(true,false);
- if(button("Сетевая игра",x,447,364,2))Net::openMenu();
- if(button("Испытание",x,529,364,2))beginPlay(true,true);
- if(button("Управление",x,610,364)){backTo=MENU;mode=HOW;}
- if(button("Настройки",x,667,364)){backTo=MENU;mode=SETTINGS;}
- if(button("Выход",x,724,364))quit=true;
- rect(x+1,815,20,3,orange);text("СЕВЕРНЫЙ РАЙОН",x+37,822,15,snow,0,0,2);
- text("ДЕПО   /   1.2",W-60,822,16,snow,0,1,2);
+ if(button("Быстрая игра",x,350,364,1))Net::localLobby();
+ if(button("Песочница",x,518,364)||tap[13])beginPlay(true,false);
+ if(button("Сетевая игра",x,432,364,2))Net::openMenu();
+ if(button("Испытание",x,575,364))beginPlay(true,true);
+ if(button("Управление",x,632,364)){backTo=MENU;mode=HOW;}
+ if(button("Настройки",x,689,364)){backTo=MENU;mode=SETTINGS;}
+ if(button("Выход",x,746,364))quit=true;
+ rect(x+1,839,20,3,orange);text("СЕВЕРНЫЙ РАЙОН",x+37,846,15,snow,0,0,2);
+ text("ДЕПО   /   1.3",W-60,846,16,snow,0,1,2);
 }
 void pauseMenu(){
  rect(0,0,W,H,0x08111c,.68);float x=W*.5f-209;
- badge(x,129,28);text(Net::playing?"СЕТЕВАЯ ИГРА":"ПАУЗА",x,244,Net::playing?63:85,snow,1);
- if(Net::playing){
+ badge(x,129,28);text(Net::playing&&!Net::practice?"СЕТЕВАЯ ИГРА":"ПАУЗА",x,244,Net::playing?63:85,snow,1);
+ if(Net::playing&&!Net::practice){
   char code[20];Net::groups(Net::invite,code);
   text(code,x,274,19,orange);
   if(Net::small(Net::copyTime>0&&Net::copied?"Готово":"Копировать",x+266,245,152,false,34))Net::copyInvite();
@@ -125,12 +126,12 @@ void pauseMenu(){
  }
  if(button("Продолжить",x,292,418,1)||tap[13])beginPlay(false,false);
  if(Net::playing){
-  if(Net::hosting){if(button("Вернуться в лобби",x,371,418,2)){Net::lobby();return;}}
+  if(Net::hosting){if(button(Net::practice?"Сменить режим":"Вернуться в лобби",x,371,418,2)){Net::lobby();return;}}
   else if(button("Покинуть комнату",x,371,418,2)){home();return;}
  }else if(button("Начать заново",x,371,418,2))beginPlay(true,challenge);
  if(button("Управление",x,465,418)){mode=HOW;backTo=PAUSED;}
  if(button("Настройки",x,527,418)){mode=SETTINGS;backTo=PAUSED;}
- if((!Net::playing||Net::hosting)&&button(Net::playing?"Закрыть комнату":"В главное меню",x,589,418))home();
+ if((!Net::playing||Net::hosting)&&button(Net::playing&&!Net::practice?"Закрыть комнату":"В главное меню",x,589,418))home();
  if(button("Выйти из игры",x,651,418))quit=true;
 }
 void slider(const char* label,float y,float& v,float min,float max,int scale){
@@ -158,7 +159,7 @@ void panel(){
   const char* keys[]={"W A S D","Мышь","ЛКМ  /  ПКМ","1   2   3   /   Колесо","R","Пробел  /  Shift","Ctrl  или  C","E","W S  /  A D","M  /  F11","Esc"};
   const char* actions[]={"Движение","Осмотр","Огонь  /  Прицел","Пистолет, автомат, РПГ","Перезарядка","Прыжок  /  Бег","Присесть (удерживать)","Сесть в машину или выйти","Газ и тормоз  /  Руль","Мини-карта  /  Во весь экран","Пауза"};
   for(int i=0;i<11;i++){text(keys[i],x,219+i*42,20,orange);text(actions[i],x+640,219+i*42,20,snow,0,1);}
-  text("В испытании уничтожь 6 оранжевых целей за 150 секунд.",x,694,19,faded);
+  text("F    Установка / обезвреживание       Tab    Счёт",x,694,19,faded);
  }else{
   slider("Громкость",240,volume,0,1,100);slider("Чувствительность",310,sens,.15,3,100);slider("Поле зрения",380,fov,56,94,1);
   if(toggle("Динамические тени",450,shadows))shadows=!shadows;
@@ -179,6 +180,12 @@ void finishMenu(){
 void minimap(){
  float x=38,y=680,w=179,r=w/384;
  rect(x-3,y-3,w+6,w+6,ink,.91);rect(x,y,w,w,0x26373e,.93);
+ if(rooftop){
+  r=w/100;
+  rect(x+3*r,y+12*r,94*r,76*r,0x69757a);
+  for(int z=-37;z<=37;z+=2)for(int a=-46;a<=46;a+=2)if(get(a,DECK+1,z))
+    rect(x+(a+50)*r,y+(z+50)*r,2*r,2*r,0x26373e);
+ }else{
  for(int i=-160;i<=160;i+=80){
   float j=r*(i+192-9);rect(x+j,y,18*r,w,0x59666e);rect(x,y+j,w,18*r,0x59666e);
  }
@@ -191,7 +198,14 @@ void minimap(){
  rect(x,y+(RAIL+192)*r,w,2,0xdfa64d);
  for(int i=0;i<carN;i++){auto& a=cars[i];if(a.hp>0&&a.parked)rect(x+(a.p.x+192)*r-1.6f,y+(a.p.z+192)*r-1.6f,3.2,3.2,0x60e8d6);}
  if(challenge)for(auto& t:targets)if(!t.gone)rect(x+(t.p.x+192)*r-3,y+(t.p.z+192)*r-3,6,6,orange);
- float a=x+(pl.p.x+192)*r,b=y+(pl.p.z+192)*r;
+ }
+ if(Net::playing)for(int n=0;n<Net::sites();n++){
+  if(Net::match.armed>=0&&Net::match.armed!=n)continue;
+  float px=x+w*.5f+Net::site(n).x*r;
+  rect(px-9,y+79,18,21,ink);
+  text(n?"B":"A",px,y+96,16,n?0x56eada:orange,0,.5f);
+ }
+ float a=x+w*.5f+pl.p.x*r,b=y+w*.5f+pl.p.z*r;
  V d=front(pl.yaw),v=side(pl.yaw);
  for(int i=0;i<2;i++){
   float t=i?1:1.35;
@@ -218,6 +232,12 @@ void hud(){
  if(stun>0)rect(0,0,W,H,0xffad43,stun*.43f);
  grad(0,733,W,167,0x0b121a,0,.36,true);
  if(showMap)minimap();
+ if(Net::playing)Net::healthUI(Net::unit[Net::me].hp,Net::unit[Net::me].hurt);
+ else Net::healthUI(soloHP,soloFlash);
+ if(Net::playing?Net::dead():!soloHP){
+  if(!Net::playing)Net::respawnUI(soloSpawn);
+  return;
+ }
  float x=W-42;
  if(challenge){
   objectiveMarks();rect(W*.5-136,23,272,58,ink,.9,5);
@@ -258,10 +278,11 @@ void hud(){
   shadeText(num(int(ab(cars[driving].speed)*1.8f)),x-85,842,61,snow,1,1);shadeText("км/ч",x,841,24,snow,0,1);
   hintBox("W A S D    Руль и газ       Пробел    Тормоз       E    Выйти",840);
  }
- if(hint>0&&driving<0)hintBox(challenge?"Уничтожь 6 оранжевых целей. Расстояние указано в метрах.":"1  2  3    Оружие      Ctrl    Присесть      R    Зарядить      Esc    Меню",840);
- if(score>0){
-  rect(37,34,222,41,ink,.77,4);badge(52,47,19);
-  text("БЛОКИ",83,61,16,snow,0,0,1.6);text(num(score),239,62,21,orange,0,1);
+ if(hint>0&&driving<0&&Net::playing&&Net::rule!=Net::FREE)hintBox(Net::rule==Net::DM?"Tab    Счёт       R    Перезарядка       Esc    Меню":"F    Действие на точке       Tab    Счёт       Esc    Меню",840);
+ else if(hint>0&&driving<0)hintBox(challenge?"Уничтожь 6 оранжевых целей. Расстояние указано в метрах.":"1  2  3    Оружие      Ctrl    Присесть      R    Зарядить      Esc    Меню",840);
+ if(score>0&&(!Net::playing||Net::rule==Net::FREE)){
+  rect(37,106,214,41,ink,.77,4);badge(52,119,19);
+  text("БЛОКИ",83,133,16,snow,0,0,1.6);text(num(score),235,134,21,orange,0,1);
  }
  if(showFPS){shadeText(num(fps),W-82,50,19,snow,0,1);shadeText("FPS",W-40,50,17,snow,0,1);}
 }

@@ -22,7 +22,9 @@ void save(const char* name){
  for(int y=sh-1;y>=0;y--)fwrite(pixels+sw*y*3,1,sw*3,f);
  fclose(f);printf("%s GL error %u boxes %d\n",name,glGetError(),nb);
 }
-#if defined(TESTROOM)
+#if defined(TESTARENA)
+#include "arenatest.h"
+#elif defined(TESTROOM)
 #include "roomtest.h"
 #elif defined(CLIP)
 #include "clip.h"

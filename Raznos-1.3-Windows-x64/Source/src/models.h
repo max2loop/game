@@ -98,7 +98,9 @@ void npc(const Person& a){
   box(arm,{0,-.42,0},{.35,1.07,.49},a.color);box(arm,{0,-1,0},{.36,.39,.45},skin);
  }
 }
+#include "roof.h"
 void details(){
+ if(rooftop){skyline();return;}
  for(int i=0;i<propN;i++){
   Prop a=props[i];Frame f=frame(a.p,a.yaw);
   if(a.type==1){

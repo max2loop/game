@@ -23,7 +23,7 @@ struct Input{
  U heldBits,pressed,seq;int scroll;float yaw,pitch;
 };
 struct Peer{
- bool here;char name[13];Actor actor;Input command;int cursor;U ack;float age;
+ bool here,bot;char name[13];Actor actor;Input command;int cursor;U ack;float age;
 };
 Peer peers[NPLAY];
 int me=-1;
@@ -35,7 +35,7 @@ Sock listener=invalid;
 Link links[8];
 float keepTimer,syncClock,connectAge,rateClock;
 int deleted[T],deletedCount;
-constexpr int keys[]={'W','A','S','D',16,17,'C',32,1,2,'R','E','1','2','3'};
+constexpr int keys[]={'W','A','S','D',16,17,'C',32,1,2,'R','E','1','2','3','F'};
 Input toSend;V pendingLook;V totals[256];U seq;
 int count(){int n=0;for(auto& a:peers)if(a.here)n++;return n;}
 bool occupied(int i){
@@ -45,7 +45,7 @@ bool occupied(int i){
 void record(int cell){if(deletedCount<T)deleted[deletedCount++]=cell;}
 struct FX {int type,slot;V a,b;};
 FX effects[128];int effectN;
-void effect(int type,V a,V b){if(effectN<128)effects[effectN++]={type,activeSlot,a,b};}
+void effect(int type,V a,V b){if(!practice&&effectN<128)effects[effectN++]={type,activeSlot,a,b};}
 void status(const char* txt){copyStr(notice,txt,139);}
 void defaults(int i){
  Peer& p=peers[i];p.command={};p.ack=0;p.cursor=0;
@@ -57,7 +57,10 @@ void defaults(int i){
  }
  a.player={base,{},.16f,.101f,0,true};
 }
+#include "match.h"
+#include "bots.h"
 void stop(const char* why=nullptr){
+ rooftop=practice=false;mapId=rule=0;watch=-1;match={};memset(unit,0,sizeof(unit));
  if(listener!=invalid){closeFd(listener);listener=invalid;}
  for(auto& l:links)l.close();
  session=waiting=playing=hosting=false;me=-1;activeSlot=0;relay=false;
@@ -68,15 +71,19 @@ void stop(const char* why=nullptr){
 }
 void roster();
 void sendTo(int i,int kind,const Packet& p){
+ if(practice||(i&&peers[i].bot&&kind!=ERRORMSG))return;
  if(hosting&&!relay)links[i].frame(kind,i,p);
  else links[0].frame(kind,hosting?i:0,p);
 }
 void broadcast(int kind,const Packet& p){
+ if(practice)return;
  if(relay){if(count()>1)links[0].frame(kind,255,p);}
  else for(int i=1;i<NPLAY;i++)if(peers[i].here)sendTo(i,kind,p);
 }
 void roster(){
- msg.init();for(int i=0;i<NPLAY;i++){msg.w(peers[i].here);msg.writeName(peers[i].name);}
+ if(!playing)assign();
+ msg.init();msg.w(rule);msg.w(mapId);
+ for(int i=0;i<NPLAY;i++){msg.w(peers[i].here);msg.w(peers[i].bot);msg.w(unit[i].team);msg.writeName(peers[i].name);}
  broadcast(ROSTER,msg);
 }
 void playerName(int i,const char* s){
@@ -84,19 +91,31 @@ void playerName(int i,const char* s){
  else{copyStr(peers[i].name,"PLAYER",12);peers[i].name[6]='1'+i;}
 }
 void lobby(){
- playing=false;mode=LOBBY_SCREEN;backTo=MENU;capture(false);reset(false);
+ playing=rooftop=false;dropBots();match={};watch=-1;notice[0]=0;mode=LOBBY_SCREEN;backTo=MENU;capture(false);reset(false);
  cameraOffset=lookOffset=pendingLook={};effectN=deletedCount=0;seq=0;toSend={};
  for(int i=0;i<NPLAY;i++)if(peers[i].here)defaults(i);
  if(hosting){msg.init();broadcast(LOBBY,msg);roster();}
 }
-void startMatch(){
+void beginRound(){
+ rooftop=mapId==1;watch=-1;gotState=hosting;
  reset(false);playing=true;effectN=deletedCount=0;syncClock=rateClock=0;
- for(int i=0;i<NPLAY;i++)if(peers[i].here)defaults(i);
+ memset(minds,0,sizeof(minds));
+ initRound();
  cameraOffset=lookOffset=pendingLook={};seq=0;toSend={};memset(totals,0,sizeof(totals));
  mode=PLAY;backTo=PAUSED;peers[me].actor.use();mdx=mdy=0;wheel=0;
  tap[1]=held[1]=false;capture(focused);
  if(!focused)mode=PAUSED;
  if(hosting){msg.init();broadcast(START,msg);}
+}
+void startMatch(){
+ match={};
+ for(int i=0;i<8;i++){int team=unit[i].team;unit[i]={};unit[i].team=team;}
+ if(hosting){addBots();assign();roster();}
+ beginRound();
+}
+void localLobby(){
+ stop();practice=hosting=session=true;me=0;rule=DM;mapId=1;
+ peers[0].here=true;playerName(0,nickname);lobby();
 }
 void hello(int kind){
  msg.init();msg.w4(MAGIC);msg.w8(secret);msg.writeName(nickname);
@@ -127,19 +146,24 @@ bool join(const char* code){
  session=true;keepTimer=0;hello(JOIN);return true;
 }
 void removePeer(int i){
- if(!peers[i].here)return;
+ if(!peers[i].here||peers[i].bot)return;
  int c=peers[i].actor.car;if(playing&&c>=0&&c<carN){cars[c].speed=0;cars[c].parked=true;}
- peers[i]={};roster();
+ peers[i]={};unit[i]={};roster();
 }
 void admit(int i,const char* n){
- peers[i]={};peers[i].here=true;playerName(i,n);defaults(i);
+ if((playing&&roundMode())||count()>=cap()){
+  msg.init();msg.w(playing&&roundMode()?2:1);sendTo(i,ERRORMSG,msg);
+  if(!relay){links[i].flush();links[i].failed=true;}
+  return;
+ }
+ peers[i]={};unit[i]={};peers[i].here=true;playerName(i,n);spawn(i,playing);
  msg.init();msg.w(i);sendTo(i,WELCOME,msg);roster();
  if(playing){msg.init();sendTo(i,START,msg);}
 }
 void gather(Input& c){
  c.heldBits=0;
- if(mode!=PLAY||!focused)return;
- for(int i=0;i<15;i++){
+ if(mode!=PLAY||!focused||match.reason||dead())return;
+ for(int i=0;i<16;i++){
   if(held[keys[i]])c.heldBits|=1u<<i;
   if(tap[keys[i]])c.pressed|=1u<<i;
  }
@@ -163,26 +187,45 @@ void readInput(int i,Packet& p){
  c.pitch=cut(c.pitch+(p.r2()-32768)*.25f,-6000,6000);
 }
 void simulate(float dt){
+ if(match.reason){
+  tickCosmetics(dt);power=mx(0,power-dt*6.2f);advanceRules(dt);return;
+ }
  // One authoritative copy of the city. Only controls cross the wire from guests.
  bool held0[256],tap0[256];memcpy(held0,held,256);memcpy(tap0,tap,256);
  float dx=mdx,dy=mdy,s=sens;int wh=wheel;
  float oldVol=volume;gameTime+=dt;power=mx(0,power-dt*6.2f);delay-=dt;
  for(int i=0;i<NPLAY;i++)if(peers[i].here){
   auto& a=peers[i];activeSlot=i;a.actor.use();
+  unit[i].action=false;
+  if(!unit[i].hp){a.ack=a.command.seq;a.command={};a.command.seq=a.ack;continue;}
   if(i==0){if(mode!=PLAY||!focused){memset(tap,0,256);memset(held,0,256);mdx=mdy=0;wheel=0;}}
   else{
    Input& c=a.command;memset(held,0,256);memset(tap,0,256);
-   for(int j=0;j<15;j++){held[keys[j]]=c.heldBits&(1u<<j);tap[keys[j]]=c.pressed&(1u<<j);}
+   for(int j=0;j<16;j++){held[keys[j]]=c.heldBits&(1u<<j);tap[keys[j]]=c.pressed&(1u<<j);}
    wheel=c.scroll;mdx=c.yaw;mdy=c.pitch;sens=1;
    c.pressed=0;c.scroll=0;c.yaw=c.pitch=0;a.ack=c.seq;
    volume=oldVol*cut(21.f/mx(1,(pl.p-peers[0].actor.player.p).len()),.04f,.78f);
   }
+  if(a.bot)botKeys(i,dt);
+  unit[i].action=held['F'];
+  if(unit[i].action&&eligible(i))held[1]=tap[1]=false;
+  if(held[1]||tap[1])unit[i].shield=0;
+  V before=pl.p;
   updateActor(dt);
+  if(a.bot&&driving<0)for(int j=0;j<8;j++)if(j!=i&&peers[j].here&&unit[j].hp){
+   V d=pl.p-peers[j].actor.player.p;
+   if(d.len2()<2&&d.len2()<(before-peers[j].actor.player.p).len2()){
+    pl.p.x=before.x;pl.p.z=before.z;
+   }
+  }
+  if(rooftop&&pl.p.y<DECK-9)damage(i,1000,-1);
   if(driving<0){int k=carContact(pl.p,heightNow());if(k>=0)leaveCar(k,true);}
   a.actor.save();
  }
  volume=oldVol;activeSlot=0;peers[0].actor.use();
  traffic(dt,true);tickBits(dt);peers[0].actor.save();
+ advanceRules(dt);
+ if(playing)peers[0].actor.use();
  memcpy(held,held0,256);memcpy(tap,tap0,256);mdx=dx;mdy=dy;wheel=wh;sens=s;
 }
 void putF(Packet& p,float x,float scale=100){p.w2(int(cut(x*scale,-32766,32766))+32768);}
@@ -193,8 +236,32 @@ void putA(Packet& p,float a){putF(p,wrap(a),10000);}
 float getA(Packet& p){return getF(p,10000);}
 void unitF(Packet& p,float n){p.w(int(cut(n)*255+.5f));}
 float unitF(Packet& p){return p.r()/255.f;}
+void writeMatch(Packet& p){
+ auto& m=match;
+ p.w(m.wins[0]);p.w(m.wins[1]);p.w(m.attacker);p.w(m.carrier+1);p.w(m.armed+1);p.w(m.working+1);
+ p.w(m.winner+1);p.w(m.reason);p.w(m.leader+1);p.w(m.finished);
+ putF(p,m.remaining);unitF(p,m.progress);putF(p,m.intermission);
+ for(auto& u:unit){
+  p.w(u.hp);p.w2(u.kills);p.w2(u.losses);p.w(u.team);putF(p,u.respawn);putF(p,u.shield);unitF(p,u.hurt);
+ }
+}
+bool readMatch(Packet& p){
+ auto& m=match;
+ int prev=m.reason,armed=m.armed,previous=int(m.remaining*2);
+ m.wins[0]=p.r();m.wins[1]=p.r();m.attacker=p.r();m.carrier=p.r()-1;m.armed=p.r()-1;m.working=p.r()-1;
+ m.winner=p.r()-1;m.reason=p.r();m.leader=p.r()-1;m.finished=p.r();
+ m.remaining=getF(p);m.progress=unitF(p);m.intermission=getF(p);
+ if(m.attacker>1||m.carrier>=8||m.armed>=sites()||m.working>=8||m.winner>=(roundMode()?2:8)||m.reason>FORFEIT||m.leader>=8||m.remaining<0||m.intermission<0)return false;
+ for(auto& u:unit){
+  u.hp=p.r();u.kills=p.r2();u.losses=p.r2();u.team=p.r();u.respawn=getF(p);u.shield=getF(p);u.hurt=unitF(p);
+  if(u.hp>100||u.team>1||u.respawn<0||u.shield<0)return false;
+ }
+ if((!prev&&m.reason)||(armed<0&&m.armed>=0))play(GLINT);
+ else if(!m.reason&&m.armed>=0&&int(m.remaining*2)!=previous&&(m.remaining<6||previous%2))play(CLICK,.62f);
+ return !p.bad;
+}
 void writeState(){
- Packet& p=msg;p.init();p.w4(score);p.w4(U(gameTime*1000));
+ Packet& p=msg;p.init();p.w4(score);p.w4(U(gameTime*1000));writeMatch(p);
  putF(p,trainX,80);putF(p,trainV);p.w(derailed);p.w(freight);p.w(trainBroken);
  for(int j=0;j<6;j++){putF(p,carDrop[j]);putA(p,carTilt[j]);}
  for(int i=0;i<8;i++){
@@ -214,11 +281,11 @@ void writeState(){
  }
  for(auto& a:rockets){p.w(a.life>0);if(a.life>0){putV(p,a.p,40);putV(p,a.v);putF(p,a.life);}}
 }
-bool gotState;V ackLook;
+V ackLook;
 bool readState(Packet& p){
  V old=pl.p+cameraOffset;int oldCar=driving;
  score=int(p.r4());gameTime=p.r4()*.001f;
- if(U(score)>T)return false;
+ if(U(score)>T||!readMatch(p))return false;
  trainX=getF(p,80);trainV=getF(p);derailed=p.r()!=0;freight=p.r()!=0;trainBroken=p.r();
  for(int j=0;j<6;j++){carDrop[j]=getF(p);carTilt[j]=getA(p);}
  for(int i=0;i<8;i++){
@@ -251,7 +318,7 @@ bool readState(Packet& p){
  ackLook=seq-self.ack<256?totals[self.ack%256]:pendingLook;
  gotState=true;
  engine=driving<0?0:ab(cars[driving].speed)+1;
- rumble=cut(1-(ab(pl.p.z-RAIL)+mx(0,ab(pl.p.x-trainX+57)-65))/60)*trainV*.037f;
+ rumble=rooftop?0:cut(1-(ab(pl.p.z-RAIL)+mx(0,ab(pl.p.x-trainX+57)-65))/60)*trainV*.037f;
  return true;
 }
 void writeFX(){
@@ -278,7 +345,7 @@ bool readFX(Packet& p){
 }
 void sync(){
  if(effectN)writeFX();
- for(int i=1;i<NPLAY;i++)if(peers[i].here){
+ for(int i=1;i<NPLAY;i++)if(peers[i].here&&!peers[i].bot){
   auto& peer=peers[i];Link& l=links[relay?0:i];if(l.queued()>CAP/2)continue;
   int chunks=0;
   while(peer.cursor<deletedCount&&chunks++<4){
@@ -307,7 +374,7 @@ bool applyBlocks(Packet& p){
 void reject(Link& l){msg.init();msg.w(1);l.frame(ERRORMSG,0,msg);l.flush();l.failed=true;}
 bool process(int idx,int kind,int slot,Packet& p){
  Link& l=links[idx];
- if(kind==ERRORMSG&&!idx){stop("Комната недоступна. Проверь код и число мест.");return true;}
+ if(kind==ERRORMSG&&!idx){stop(p.n&&p.r()==2?"Матч уже идёт. Дождись возвращения в лобби.":"Комната недоступна. Проверь код и число мест.");return true;}
  if(!l.verified){
   if(idx){
    if(kind!=JOIN||p.n!=24||p.r4()!=MAGIC||p.r8()!=secret){reject(l);return true;}
@@ -325,15 +392,19 @@ bool process(int idx,int kind,int slot,Packet& p){
  if(kind==PULSE&&p.n==0)return true;
  if(hosting){
   int i=idx?idx:slot;if(i<1||i>7)return false;
-  if(!idx&&relay&&kind==ARRIVE&&p.n==12&&!peers[i].here){
+  if(!idx&&relay&&kind==ARRIVE&&p.n==12&&(!peers[i].here||peers[i].bot)){
    char n[13];p.readName(n);admit(i,n);return true;
   }
   if(!idx&&relay&&kind==LEFT){removePeer(i);return true;}
   if(kind==INPUT&&p.n==13){if(playing&&peers[i].here)readInput(i,p);return true;}
   return false;
  }
- if(kind==ROSTER&&p.n==104){
-  for(int j=0;j<8;j++){peers[j].here=p.r()!=0;p.readName(peers[j].name);}
+ if(kind==ROSTER&&p.n==122){
+  rule=p.r();mapId=p.r();if(rule>DM||mapId>1)return false;
+  for(int j=0;j<8;j++){
+   peers[j].here=p.r()!=0;peers[j].bot=p.r()!=0;unit[j].team=p.r();
+   if(unit[j].team>1)return false;p.readName(peers[j].name);
+  }
   return peers[me].here&&peers[0].here&&p.good();
  }
  if(kind==LOBBY&&!p.n){lobby();return true;}
@@ -377,24 +448,25 @@ void flush(){for(auto& l:links)if(l.live)l.flush();}
 void tick(float dt){
  if(!playing)return;
  if(hosting){
-  simulate(dt);syncClock+=dt;
+  if(practice&&mode!=PLAY)return;
+  simulate(dt);if(!playing||practice)return;syncClock+=dt;
   if(syncClock>=1.f/30){syncClock-=1.f/30;sync();}
  }else{
   gather(toSend);rateClock+=dt;
   if(rateClock>=1.f/60||toSend.pressed){rateClock=0;transmit();}
   float k=.00205f*(1-aim*.5f);
-  lookOffset=pendingLook-ackLook+xyz(toSend.yaw*k,-toSend.pitch*k,0);
+  lookOffset=(match.reason||dead())?V{}:pendingLook-ackLook+xyz(toSend.yaw*k,-toSend.pitch*k,0);
   cameraOffset*=mx(0,1-26*dt);
   power=mx(0,power-dt*6.2f);
   tickCosmetics(dt);
  }
 }
 void drawPlayers(){
- for(int i=0;i<8;i++)if(i!=me&&peers[i].here){
+ for(int i=0;i<8;i++)if(i!=me&&peers[i].here&&unit[i].hp){
   auto& a=peers[i].actor;if(a.car>=0)continue;
-  Player& m=a.player;float low=m.crouch;
+  Player& m=a.player;if((m.p+up*2.7f-eye).len2()<1.45f)continue;float low=m.crouch;
   Frame f=frame(m.p,m.yaw);float walk=sn(m.step)*a.walk*(.58f-.28f*low);
-  U c=colors[i];
+  U c=jersey(i);
   for(int s=-1;s<=1;s+=2){
    Frame leg=f.local({.295f*s,1.41f-.81f*low,0}).pitch(walk*s+.86f*low);
    box(leg,{0,-.335,0},{.46,.75,.49},0x24384b);

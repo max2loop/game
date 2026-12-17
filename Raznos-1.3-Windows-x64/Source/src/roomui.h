@@ -57,7 +57,7 @@ void paste(){
  for(int i=0;s[i];i++)addKey(s[i]);
 }
 void typing(int key){
- if((mode==LOBBY_SCREEN||(mode==PAUSED&&playing))&&held[17]&&key=='C'){copyInvite();return;}
+ if(!practice&&(mode==LOBBY_SCREEN||(mode==PAUSED&&playing))&&held[17]&&key=='C'){copyInvite();return;}
  if(mode!=ROOMS||waiting)return;
  if(key==9){field=field==1?(page==2?2:page==1?3:1):1;return;}
  if(held[17]&&key=='V'){if(page==2)field=2;paste();return;}
@@ -92,7 +92,7 @@ void edit(int which,const char* value,const char* ph,float x,float y,float w){
 void top(float x,const char* title){
  rect(0,0,W,H,0x0b1621,.66);rect(x-56,67,892,766,0x101b23,.985);
  badge(x,121,26);text(title,x+45,150,51,snow,1);
- text("РАЗНОС   /   1.2",x+780,140,15,faded,0,1,1.8f);
+ text("РАЗНОС   /   1.3",x+780,140,15,faded,0,1,1.8f);
  rect(x,180,780,2,0x334450);
 }
 void roomsUI(){
@@ -145,41 +145,17 @@ void roomsUI(){
   else create(addresses[localChoice],false);
  }
 }
-void lobbyUI(){
- float x=(W-780)*.5f;top(x,"КОМНАТА");
- text("КОД ПРИГЛАШЕНИЯ",x,226,15,faded,0,0,1.7);
- char v[20];groups(invite,v);text(v,x,285,32,snow,0,0,1.5);
- if(small(copyTime>0?(copied?"Скопировано":"Перепиши код"):"Копировать",x+551,235,229,true,61))copyInvite();
- text(relay?"Через сервер":ip==0x7f000001?"Только на этом ПК":"Прямое подключение",x,341,17,faded);
- text("Песочница    /    Северный район",x+780,341,17,faded,0,1);
- rect(x,371,780,2,0x334450);text("ИГРОКИ",x,413,16,faded,0,0,2);
- text(num(count()),x+730,413,20,orange);text("/ 8",x+753,413,20);
- for(int j=0;j<8;j++){
-  float xx=x+396*(j%2),yy=435+53*(j/2);
-  bool member=peers[j].here;
-  rect(xx,yy,384,46,member?0x263843:0x1b2a34);
-  rect(xx,yy,4,46,member?colors[j]:0x394751);
-  if(member){
-   text(peers[j].name,xx+20,yy+30,width(peers[j].name,20)>239?18:20,snow);
-   if(!j||j==me)text(j==me?(j?"Ты":"Ты • Хост"):"Хост",xx+364,yy+29,16,colors[j],0,1);
-  }else text("Свободно",xx+20,yy+29,17,0x788b95);
- }
- if(button(hosting?"Закрыть комнату":"Выйти",x,700,315,2)){cancel();return;}
- if(hosting){
-  if(button("Начать игру",x+393,700,382,1)||tap[13])startMatch();
- }else text("Ждём старта от создателя",x+778,741,21,orange,0,1);
- text("Подключиться по коду можно и после старта.",x,805,16,faded);
-}
+#include "matchui.h"
 void hudUI(){
  float x=W-256,y=showFPS?67:32;
  rect(x,y,217,43,ink,.87,4);badge(x+15,y+14,18);
- text("В КОМНАТЕ",x+45,y+28,15,snow,0,0,1.2f);text(num(count()),x+169,y+29,20,orange);text("/8",x+187,y+29,18);
- if(!hosting&&!gotState){hintBox("Загрузка города",356);return;}
- for(int i=0;i<8;i++)if(i!=me&&peers[i].here){
+ text(practice?"ИГРОКИ":"В КОМНАТЕ",x+45,y+28,15,snow,0,0,1.2f);text(num(count()),x+165,y+29,20,orange);text("/",x+181,y+29,18);text(num(practice?count():cap()),x+193,y+29,18);
+ if(!hosting&&!gotState){hintBox("Загрузка карты",356);return;}
+ for(int i=0;i<8;i++)if(i!=me&&peers[i].here&&unit[i].hp&&!enemy(me,i)){
   auto& a=peers[i].actor;V p=a.player.p;
   if(showMap){
-   float px=38+(p.x+192)*179/384,py=680+(p.z+192)*179/384;
-   rect(px-4,py-4,8,8,ink);rect(px-3,py-3,6,6,colors[i]);
+   float sc=179.f/(rooftop?100:384);float px=127.5f+p.x*sc,py=769.5f+p.z*sc;
+   rect(px-4,py-4,8,8,ink);rect(px-3,py-3,6,6,jersey(i));
   }
   V d=p+up*(4.4f-1.42f*a.player.crouch)-eye;
   float z=-dot(d,view.z);if(z<1.6f||z>145)continue;
@@ -187,8 +163,9 @@ void hudUI(){
   float xx=W*.5f+dot(d,view.x)*f/z,yy=450-dot(d,view.y)*f/z;
   if(xx<65||xx>W-65||yy<40||yy>840)continue;
   float w=width(peers[i].name,16)+26;
-  rect(xx-w/2,yy-22,w,29,ink,.82);text(peers[i].name,xx,yy,16,colors[i],0,.5f);
-  point3(xx-5,yy+9,xx+5,yy+9,xx,yy+15,colors[i]);
+  rect(xx-w/2,yy-22,w,29,ink,.82);text(peers[i].name,xx,yy,16,jersey(i),0,.5f);
+  point3(xx-5,yy+9,xx+5,yy+9,xx,yy+15,jersey(i));
  }
+ matchHUD();
 }
 }

@@ -1,4 +1,4 @@
-"""Private Raznos 1.2 room relay. No external packages or persistent storage."""
+"""Private Raznos 1.3 room relay. No external packages or persistent storage."""
 import argparse
 import asyncio
 import struct
@@ -39,7 +39,7 @@ async def connection(reader, writer):
         if active>160:
             return
         op,slot,data=await asyncio.wait_for(read_frame(reader),7)
-        if slot!=0 or op not in (CREATE, JOIN) or len(data)!=24 or data[:4]!=b'RZ12':
+        if slot!=0 or op not in (CREATE, JOIN) or len(data)!=24 or data[:4]!=b'RZ13':
             return
         secret=int.from_bytes(data[4:12],'little')
         if not (0<secret<1<<40):
@@ -69,6 +69,10 @@ async def connection(reader, writer):
                 return
             if op==PULSE and not data:
                 forward(writer,frame(PULSE))
+            elif number==0 and op==ERROR and slot>0 and slot in room:
+                guest=room[slot]
+                forward(guest,frame(ERROR,0,data[:1]))
+                guest.close()
             elif number==0 and op in HOST_MESSAGES:
                 payload=frame(op,0,data)
                 for peer,w in tuple(room.items()):
@@ -104,7 +108,7 @@ async def connection(reader, writer):
 
 async def serve(address):
     server=await asyncio.start_server(connection,address,38642,limit=32768)
-    print('Raznos 1.2 | TCP 38642 | Ctrl+C to stop',flush=True)
+    print('Raznos 1.3 | TCP 38642 | Ctrl+C to stop',flush=True)
     async with server:
         await server.serve_forever()
 

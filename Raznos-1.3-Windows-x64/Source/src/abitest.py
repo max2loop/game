@@ -111,7 +111,7 @@ API int test_SwapBuffers(P){
  case 7:callback(0,257,27,0);click(805,615);break;
  case 8:click(235,478);break;
  case 9:callback(0,256,'R',0);callback(0,257,'R',0);click(987,741);break;
- case 10:click(1055,260);break;
+ case 10:click(1055,226);break;
  case 11:click(1003,732);break;
  case 12:callback(0,16,0,0);break;
  }

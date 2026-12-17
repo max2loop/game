@@ -109,3 +109,23 @@ void effect(int kind,V p,V q);
 void drawPlayers();
 V cameraOffset,lookOffset;
 }
+
+bool rooftop=false;
+constexpr int DECK=36;
+int soloHP=100;
+float soloSpawn,soloFlash;
+namespace Net {
+enum Rule{FREE,PLANT,DUO,DM};
+int rule,mapId;
+bool practice;
+bool roundMode(){return rule==PLANT||rule==DUO;}
+const char* title(int r){return r==FREE?"Песочница":r==PLANT?"Закладка бомбы":r==DUO?"Напарники":"Бой насмерть";}
+const char* level(){return mapId?"Высота 47":"Северный район";}
+V site(int i){return {float((i?1:-1)*(rooftop?30:34)),float(rooftop?DECK:1),0};}
+int sites(){return rule==DUO?1:rule==PLANT?2:0;}
+bool dead();
+void blastDamage(V p,float size,int owner);
+void landing(float velocity);
+bool spectator();
+void drawObjective();
+}
