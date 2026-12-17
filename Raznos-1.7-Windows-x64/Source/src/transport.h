@@ -4,7 +4,7 @@
 namespace Net {
 using Key=unsigned long long;
 constexpr int PORT=38642,NPLAY=10,MAXDATA=16384,CAP=524288;
-constexpr U MAGIC=0x36315a52;
+constexpr U MAGIC=0x37315a52;
 enum Kind{CREATE=1,JOIN,READY,WELCOME,ARRIVE,LEFT,ERRORMSG,PULSE,ROSTER,START,STATE,INPUT,BLOCKS,LOBBY,EVENT,TEAM};
 struct Packet{
  B b[MAXDATA];int n,pos;bool bad;

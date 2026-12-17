@@ -12,7 +12,7 @@ int main(){
  assert(!Net::match.reason);Net::lobby();assert(!Net::botsOn());
  press(221,680);assert(Net::botsOn());press(477,763);assert(mode==PLAY&&Net::count()==10);
  for(int j=0;j<90;j++)Net::tick(.01f);
- snap("build/arena.ppm");
+ Net::damage(1,39,0);snap("build/arena.ppm");
  assert(weapon==SIDEARM);
  tap['B']=true;snap("build/shop.ppm");assert(shopping&&!locked);
  press(1000,357);assert(Shop::denied>0&&shopping&&Shop::local().cash==1000);
@@ -26,7 +26,7 @@ int main(){
  assert(ammo[1]==mags[1]);
  held[9]=true;snap("build/tab.ppm");held[9]=false;
  auto& a=Net::peers[0].actor;
- a.player.p={-30,DECK,0};a.player.yaw=1.09;a.player.pitch=.12f;
+ a.player.p=Net::site(0);a.player.yaw=1.09;a.player.pitch=.12f;
  held['F']=true;
  for(int j=0;j<126;j++)Net::tick(.01f);
  snap("build/plant.ppm");

@@ -78,7 +78,7 @@ int main(int argc,char** argv){
     if(rule==PLANT&&match.reason==DISARMED&&match.wins[1]==1)disarmed=true;
     if(rule==PLANT&&match.attacker==1&&match.wins[1]==1&&!match.reason)swapped=true;
     if(rule==DM&&unit[0].hp<100&&unit[0].hp>0)hp=true;
-    if(rule==DM&&!unit[0].hp&&unit[1].kills==1)down=true;
+    if(rule==DM&&!unit[0].hp&&unit[1].kills==1&&unit[1].dealt[0].hp==100)down=true;
     if(rule==DM&&down&&unit[0].hp==100&&unit[0].losses==1)regen=true;
    }
    if(host&&phase==3&&frames>640){phase=4;lobby();frames=0;}

@@ -92,7 +92,7 @@ void edit(int which,const char* value,const char* ph,float x,float y,float w){
 void top(float x,const char* title){
  rect(0,0,W,H,0x0b1621,.66);rect(x-56,67,892,766,0x101b23,.985);
  badge(x,121,26);text(title,x+45,150,51,snow,1);
- text("РАЗНОС   /   1.6",x+780,140,15,faded,0,1,1.8f);
+ text("РАЗНОС   /   1.7",x+780,140,15,faded,0,1,1.8f);
  rect(x,180,780,2,0x334450);
 }
 void roomsUI(){

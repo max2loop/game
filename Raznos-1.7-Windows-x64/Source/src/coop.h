@@ -175,6 +175,7 @@ void clearSlot(int i){
  for(auto& r:rockets)if(r.life>0&&r.owner==i)r.owner=-1;
  for(int j=0;j<np;j++)if(pendingOwner[j]==i)pendingOwner[j]=-1;
  peers[i]={};unit[i]={};minds[i]={};
+ for(auto& u:unit)u.dealt[i]={};
 }
 void removePeer(int i){
  if(!peers[i].here||peers[i].bot)return;
@@ -286,6 +287,7 @@ void writeMatch(Packet& p){
  putF(p,m.remaining);unitF(p,m.progress);putF(p,m.intermission);
  for(auto& u:unit){
   p.w2(u.kit.cash);p.w(u.kit.items);p.w(u.hp);p.w2(u.kills);p.w2(u.losses);p.w(u.team);putF(p,u.respawn);putF(p,u.shield);unitF(p,u.hurt);
+  for(auto& h:u.dealt){p.w(h.hp);if(h.hp)unitF(p,h.time);}
  }
 }
 bool readMatch(Packet& p){
@@ -299,6 +301,7 @@ bool readMatch(Packet& p){
   u.kit.cash=p.r2();u.kit.items=p.r();
   if(u.kit.cash>maxCash||u.kit.items>15||(u.kit.items&&(u.kit.items&starter)!=starter))return false;
   u.hp=p.r();u.kills=p.r2();u.losses=p.r2();u.team=p.r();u.respawn=getF(p);u.shield=getF(p);u.hurt=unitF(p);
+  for(auto& h:u.dealt){h.hp=p.r();if(h.hp>100)return false;h.time=h.hp?unitF(p):0;}
   if(u.hp>100||u.team>1||u.respawn<0||u.shield<0)return false;
  }
  if((!prev&&m.reason)||(armed<0&&m.armed>=0))play(GLINT);

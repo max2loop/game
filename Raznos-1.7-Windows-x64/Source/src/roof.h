@@ -21,7 +21,7 @@ void makeRoof(){
    fill(s*40-1,y+13,j*24-1,2,1,2,0xffac27);
    fill(s*40-1,y,j*11-1,2,10,2,steel);
    // Corrugated containers. The two sides of the site use different paint.
-   x=s*29;z=20*j;
+   x=s*27;z=18*j;
    U col=s<0?0x04be5327:0x04177683;
    fill(x-6,y,z-3,12,5,6,col);
    for(int a=-6;a<6;a++)if((a+6)%3==0)fill(x+a,y,z-3,1,5,6,s<0?0x04953b20:0x04195561);
@@ -53,14 +53,14 @@ void makeRoof(){
  }
  fill(-5,y+6,-5,10,1,10,0xafafab);
  // Deck markings for the two work zones.
- for(int i=0;i<2;i++){
-  int x=i?30:-30;
+ for(int i=0;i<Net::sites();i++){
+  V zone=Net::roofSite(i);int x=int(zone.x),z=int(zone.z);
   U col=i?0x081d8999:0x08e66b25;
   for(int d=-7;d<=7;d++)for(int s=-1;s<=1;s+=2){
-   put(x+d,y-1,7*s,col);put(x+7*s,y-1,d,col);
+   put(x+d,y-1,z+7*s,col);put(x+7*s,y-1,z+d,col);
   }
   const int bits[2][5]={{2,5,7,5,5},{6,5,6,5,6}};
-  for(int a=0;a<3;a++)for(int b=0;b<5;b++)if(bits[i][b]&(4>>a))put(x-1+a,y-1,b-2,col);
+  for(int a=0;a<3;a++)for(int b=0;b<5;b++)if(bits[i][b]&(4>>a))put(x-1+a,y-1,z+b-2,col);
  }
 }
 void skyline(){

@@ -1,5 +1,7 @@
 // Included in Net. The host resolves all damage, scoring and objective timers.
+struct HitTotal{int hp;float time;};
 struct Soldier{
+ HitTotal dealt[NPLAY];
  int hp,kills,losses,team;Wallet kit;
  float respawn,shield,hurt;
  bool action;
@@ -107,6 +109,10 @@ void spawn(int i,bool revive=false){
   if(!roundMode())x=(i-4.5f)*3;
   p={x,float(rooftop?DECK:1),(fromSouth?1.f:-1.f)*(rooftop?31.f:36.f)};
   yaw=fromSouth?0:PI;pitch=0;
+  if(rooftop&&roundMode()){
+   float d=fromSouth?1.f:-1.f;
+   p={(x-36)*d,DECK,30*d};yaw=atan2(-p.x,p.z);
+  }
  }
  auto available=[&](V q){
   if(!clearFeet(q))return false;
@@ -120,6 +126,7 @@ void spawn(int i,bool revive=false){
  peer.actor.player={p,{},yaw,pitch,0,true};
 }
 void initRound(){
+ for(auto& u:unit)for(auto& h:u.dealt)h={};
  match.attacker=soloTraining()?0:(match.wins[0]+match.wins[1])%2;
  match.waitRelease=false;
  match.carrier=match.armed=match.working=match.winner=match.leader=-1;
@@ -134,7 +141,12 @@ void damage(int i,int amount,int owner){
  auto& u=unit[i];
  if(!peers[i].here||!u.hp||amount<=0||match.reason)return;
  if(owner>=0&&owner!=i&&(!enemy(owner,i)||u.shield>0))return;
- u.hp=u.hp<=amount?0:u.hp-amount;u.hurt=.38f;
+ int lost=amount<u.hp?amount:u.hp;
+ u.hp-=lost;u.hurt=.38f;
+ if(owner>=0&&owner!=i&&peers[owner].here){
+  auto& h=unit[owner].dealt[i];
+  h.hp+=lost;h.time=1.f;
+ }
  if(u.hp)return;
  u.losses++;u.respawn=roundMode()?0:2.5f;
  if(owner>=0&&owner!=i&&peers[owner].here){unit[owner].kills++;unit[owner].kit.earn(600);}
@@ -195,6 +207,7 @@ void finishRound(int winner,int why){
  play(GLINT);
 }
 void advanceRules(float dt){
+ for(auto& u:unit)for(auto& h:u.dealt)if(h.time>0&&(h.time-=dt)<=0)h={};
  if(match.reason){
   if((match.intermission-=dt)<=0){if(match.finished)lobby();else beginRound();}
   return;

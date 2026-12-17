@@ -240,5 +240,18 @@ void matchHUD(){
   text(m.finished?(practice?"Возврат к выбору режима":"Возврат в лобби"):soloTraining()?"Следующая попытка":"Следующий раунд со сменой сторон",c,364,16,faded,0,.5f);
   rect(c-300,380,600*cut(m.intermission/(m.finished?6.f:4.f)),4,orange);
  }
+ // One short-lived damage total per opponent, including splash damage.
+ int lineNo=0;
+ for(int i=0;i<NPLAY;i++){
+  const auto& hit=self.dealt[i];
+  if(!hit.hp||hit.time<=0||!peers[i].here)continue;
+  float x=c+45,y=417+lineNo++*35-10*(1-hit.time);
+  float opacity=cut(hit.time*5);
+  rect(x,y-23,100,30,ink,.88f*opacity,3);
+  text("-",x+9,y,20,orange,0,0,0,opacity);
+  text(num(hit.hp),x+58,y,23,orange,0,1,0,opacity);
+  text("HP",x+66,y,16,snow,0,0,0,opacity);
+  shadeText(peers[i].name,x+110,y-2,16,snow);
+ }
  if(held[9])board();
 }

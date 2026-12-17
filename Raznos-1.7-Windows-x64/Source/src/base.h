@@ -121,7 +121,8 @@ bool practice;
 bool roundMode(){return rule==PLANT||rule==DUO;}
 const char* title(int r){return r==FREE?"Песочница":r==PLANT?"Закладка бомбы":r==DUO?"Напарники":"Бой насмерть";}
 const char* level(){return mapId?"Высота 47":"Северный район";}
-V site(int i){return {float((i?1:-1)*(rooftop?30:34)),float(rooftop?DECK:1),0};}
+V roofSite(int i){float d=i?1.f:-1.f;return {36*d,DECK,29*d};}
+V site(int i){return rooftop?roofSite(i):V{i?34.f:-34.f,1,0};}
 int sites(){return rule==DUO?1:rule==PLANT?2:0;}
 bool dead();
 void blastDamage(V p,float size,int owner);

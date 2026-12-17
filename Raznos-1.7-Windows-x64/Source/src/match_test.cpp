@@ -73,6 +73,21 @@ void verifyBots(){
  puts("Bot toggle, solo training, team balance and replacement passed");
 }
 void verify(){
+ for(int n=0;n<2;n++){
+  setup(PLANT,1,10);
+  for(int j=0;j<10;j++){
+   auto p=peers[j].actor.player.p;
+   assert(ab(p.x)>=30&&ab(p.z)>=29&&p.x*p.z<0&&atSite(p)<0);
+   if(j>1)damage(j,100,-1);
+  }
+  assert(site(n).x*site(n).z>0&&clearFeet(site(n)));
+  match.wins[0]=n;
+  match.carrier=0;peers[0].bot=true;unit[1].shield=90;
+  for(int k=0;k<2000&&match.armed<0;k++)step(1);
+  printf("Roof bot on site %d at %.1f %.1f armed=%d\n",n,pl.p.x,pl.p.z,match.armed);
+  assert(match.armed==n);
+ }
+
  for(int level=0;level<2;level++)for(int r=0;r<=3;r++){
   int n=r==DUO?4:NPLAY;
   setup(r,level,n);
@@ -118,16 +133,16 @@ void verify(){
  puts("Plant, cancellation, handoff, spectate, defuse, timer, detonation, role swap and match result passed");
  setup(DUO,1,2);assert(unit[0].team==unit[1].team&&unit[2].team==unit[3].team&&peers[2].bot&&count()==4);
  assert(sites()==1&&atSite(site(1))<0);
- damage(0,99,1);assert(unit[0].hp==100);damage(2,100,0);damage(3,120,1);step(1);
+ damage(0,99,1);assert(unit[0].hp==100&&!unit[1].dealt[0].hp);damage(2,100,0);damage(3,120,1);step(1);
  assert(match.reason==ELIMINATION&&match.wins[0]==1);
  setup(DM,1,NPLAY);
  for(auto& u:unit)u.shield=0;
  place(0,{-30,DECK,4});place(1,{-30,DECK,-3});
  tap['4']=true;step(25);tap[1]=true;step(1);
  assert(weapon==KNIFE&&unit[1].hp==100);
- place(1,{-30,DECK,1});step(50);tap[1]=true;step(1);assert(unit[1].hp==45);
- step(50);tap[1]=true;step(1);assert(unit[1].hp==0&&unit[0].kit.cash==1600);
- step(260);assert(unit[1].kit.cash==1500&&unit[1].kit.items==starter);
+ place(1,{-30,DECK,1});step(50);tap[1]=true;step(1);assert(unit[1].hp==45&&unit[0].dealt[1].hp==55);
+ step(50);tap[1]=true;step(1);assert(unit[1].hp==0&&unit[0].kit.cash==1600&&unit[0].dealt[1].hp==100);
+ step(260);assert(!unit[0].dealt[1].hp&&unit[1].kit.cash==1500&&unit[1].kit.items==starter);
  removePeer(1);admit(1,"NEW");
  assert(unit[1].kit.cash==1000&&unit[1].kit.items==starter&&unit[1].hp==100);
  puts("Starter, economy, purchase validation, knife, rewards and round carry passed");
