@@ -115,7 +115,7 @@ int main(){setbuf(stdout,NULL);
  tap[32]=true;advance(36);assert(pl.p.y>3);advance(145);assert(pl.ground);
  reset(false);tap['E']=true;advance(1);assert(driving>=0);held['W']=true;advance(130);held['W']=false;printf("Drive %.1f %.1f\n",pl.p.z,engine);assert(pl.p.z<12);
  tap['E']=true;advance(24);assert(driving<0);
- reset(false);pl.yaw=.59;pl.pitch=.21;
+ reset(false);assert(weapon==SIDEARM&&soloKit.items==starter);assert(purchase(RPG)&&purchase(AUTO));pl.yaw=.59;pl.pitch=.21;
  held[1]=true;advance(104);held[1]=false;assert(ammo[1]<24&&score>0);
  printf("Automatic %d blocks\n",score);
  tap['R']=true;advance(200);assert(ammo[1]==30);

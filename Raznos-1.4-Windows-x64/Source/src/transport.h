@@ -3,8 +3,8 @@
 // The same framed, little-endian protocol is used for direct and relayed rooms.
 namespace Net {
 using Key=unsigned long long;
-constexpr int PORT=38642,NPLAY=8,MAXDATA=16384,CAP=524288;
-constexpr U MAGIC=0x33315a52;
+constexpr int PORT=38642,NPLAY=10,MAXDATA=16384,CAP=524288;
+constexpr U MAGIC=0x34315a52;
 enum Kind{CREATE=1,JOIN,READY,WELCOME,ARRIVE,LEFT,ERRORMSG,PULSE,ROSTER,START,STATE,INPUT,BLOCKS,LOBBY,EVENT};
 struct Packet{
  B b[MAXDATA];int n,pos;bool bad;

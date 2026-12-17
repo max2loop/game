@@ -1,4 +1,4 @@
-"""Private Raznos 1.3 room relay. No external packages or persistent storage."""
+"""Private Raznos 1.4 room relay. No external packages or persistent storage."""
 import argparse
 import asyncio
 import struct
@@ -39,7 +39,7 @@ async def connection(reader, writer):
         if active>160:
             return
         op,slot,data=await asyncio.wait_for(read_frame(reader),7)
-        if slot!=0 or op not in (CREATE, JOIN) or len(data)!=24 or data[:4]!=b'RZ13':
+        if slot!=0 or op not in (CREATE, JOIN) or len(data)!=24 or data[:4]!=b'RZ14':
             return
         secret=int.from_bytes(data[4:12],'little')
         if not (0<secret<1<<40):
@@ -48,9 +48,9 @@ async def connection(reader, writer):
             number=0
             rooms[secret]=room={0:writer}
             forward(writer,frame(READY))
-        elif op==JOIN and secret in rooms and len(rooms[secret])<8:
+        elif op==JOIN and secret in rooms and len(rooms[secret])<10:
             room=rooms[secret]
-            number=next(i for i in range(1,8) if i not in room)
+            number=next(i for i in range(1,10) if i not in room)
             room[number]=writer
             forward(room[0],frame(ARRIVE,number,data[12:]))
         else:
@@ -84,7 +84,7 @@ async def connection(reader, writer):
                         welcomed.add(w)
                     if w in welcomed:
                         forward(w,payload)
-            elif number>0 and writer in welcomed and op==INPUT and len(data)==13 and slot==0:
+            elif number>0 and writer in welcomed and op==INPUT and len(data)==14 and slot==0:
                 forward(room[0],frame(INPUT,number,data))
             else:
                 return
@@ -108,7 +108,7 @@ async def connection(reader, writer):
 
 async def serve(address):
     server=await asyncio.start_server(connection,address,38642,limit=32768)
-    print('Raznos 1.3 | TCP 38642 | Ctrl+C to stop',flush=True)
+    print('Raznos 1.4 | TCP 38642 | Ctrl+C to stop',flush=True)
     async with server:
         await server.serve_forever()
 

@@ -16,7 +16,7 @@ int main(int argc,char** argv){
  assert(session&&!waiting);
  if(host)printf("ROOM %s\n",invite);
  int phase=0,frames=0;
- bool wing=false,armed=false,disarmed=false,swapped=false,hp=false,down=false,regen=false;
+ bool bought=false,wing=false,armed=false,disarmed=false,swapped=false,hp=false,down=false,regen=false;
  for(int k=0;k<2900;k++){
   if(!session)break;
   int oldRule=rule;
@@ -27,7 +27,10 @@ int main(int argc,char** argv){
   }
   if(playing){
    if(host&&phase==1&&frames>60){
-    lobby();rule=PLANT;mapId=1;startMatch();phase=2;frames=0;
+    lobby();rule=PLANT;mapId=1;assert(setLimit(3));startMatch();phase=2;frames=0;
+    assert(count()==10&&humans()==2);
+    // Keep the objective check deterministic while the two clients operate the site.
+    for(int j=2;j<NPLAY;j++)damage(j,100,-1);
     poseAt(0,site(1));poseAt(1,site(1)+east*3);
    }
    if(host&&phase==2&&swapped&&frames>1180){
@@ -35,11 +38,17 @@ int main(int argc,char** argv){
     poseAt(1,{-30,DECK,6},0,-.11f);poseAt(0,{-30,DECK,-6});
    }
    held['F']=rule==PLANT&&(host?match.armed<0:match.armed>=0);
-   held[1]=rule==DM&&!host&&gameTime>1.8f&&gameTime<3.45f;
+   if(rule==PLANT&&swapped&&!host&&!bought)toSend.order=AUTO+1;
+   held[1]=false;
+   if(rule==DM&&!host&&gameTime>1.9f&&gameTime<3.5f&&frames%28==0)tap[1]=true;
    tick(.01f);frames++;
    if(gotState){
     if(rule==DUO&&rooftop&&count()==4&&unit[0].team==unit[1].team&&peers[2].bot&&peers[3].bot)wing=true;
-    if(rule==PLANT&&match.armed==1)armed=true;
+    if(rule==PLANT&&match.armed==1){
+     int a=0,b=0;for(int j=0;j<NPLAY;j++)if(peers[j].here)(unit[j].team?b:a)++;
+     assert(a==5&&b==5&&cap()==3);armed=true;
+    }
+    if(rule==PLANT&&unit[1].kit.cash==1300&&peers[1].actor.gun==AUTO)bought=true;
     if(rule==PLANT&&match.reason==DISARMED&&match.wins[1]==1)disarmed=true;
     if(rule==PLANT&&match.attacker==1&&match.wins[1]==1&&!match.reason)swapped=true;
     if(rule==DM&&unit[0].hp<100&&unit[0].hp>0)hp=true;
@@ -49,7 +58,7 @@ int main(int argc,char** argv){
    if(host&&phase==3&&frames>640){phase=4;lobby();frames=0;}
   }else if(phase==4||(!host&&regen)){
    printf("wing %d armed %d defuse %d swap %d damage %d out %d respawn %d\n",wing,armed,disarmed,swapped,hp,down,regen);
-   assert(wing&&armed&&disarmed&&swapped&&hp&&down&&regen);
+   assert(bought&&wing&&armed&&disarmed&&swapped&&hp&&down&&regen);
    if(host)usleep(150000);
    stop();puts("PASS");return 0;
   }

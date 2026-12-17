@@ -20,7 +20,7 @@ void quickUI(){
   rect(x,y,495,58,on?0x31434c:hot?0x31404c:0x1e2d38);
   if(on)rect(x,y,5,58,orange);
   text(title(j),x+21,y+37,21,on?orange:snow);
-  text(j==FREE?"Соло":j==DM?"6 игроков":"2 на 2",x+474,y+37,17,faded,0,1);
+  text(j==FREE?"Соло":j==DM?"6 игроков":j==PLANT?"5 на 5":"2 на 2",x+474,y+37,17,faded,0,1);
   if(hot&&click){click=false;rule=j;play(CLICK);}
  }
  text(description(rule),x,647,19);
@@ -44,38 +44,51 @@ void lobbyUI(){
  for(int k=0;k<4;k++){
   if(small(title(k),x+off,304,w[k],rule==k,50)&&hosting){
    if(k==DUO&&count()>4)status("Для этого режима в комнате должно быть до 4 игроков.");
-   else{notice[0]=0;rule=k;roster();}
+   else{notice[0]=0;if(k!=rule){rule=k;roomLimit=maxSeats();}roster();}
   }
   off+=w[k]+9;
  }
  for(int j=0;j<2;j++)if(small(j?"Высота 47    /    Крыша":"Северный район    /    Город",x+j*395,364,385,mapId==j,50)&&hosting){
   mapId=j;notice[0]=0;roster();
  }
- text(notice[0]?notice:description(rule),x,448,18,notice[0]?orange:snow);
- text(num(count()),x+716,449,20,orange);text("/",x+739,449,20);text(num(cap()),x+759,449,20);
+ text("Лимит игроков",x,455,19,snow);
+ if(hosting){
+  if(small("-",x+169,425,50,false,43)&&!setLimit(cap()-1))
+   status(cap()==2?"Минимальный лимит — 2 игрока.":"Лимит не может быть меньше числа игроков в комнате.");
+  if(small("+",x+295,425,50,false,43)&&!setLimit(cap()+1))
+   status(rule==DUO?"В «Напарниках» максимум 4 игрока.":"В комнате максимум 10 игроков.");
+ }
+ text(num(cap()),x+257,455,23,orange,0,.5f);
+ text(roundMode()?(rule==DUO?"2 на 2":"5 на 5"):"В комнате",x+648,454,18,faded,0,1);
+ text(num(count()),x+704,455,20,orange,0,1);text("/",x+715,455,18);text(num(cap()),x+773,455,20,snow,0,1);
  int row=0;
- for(int pass=0;pass<2;pass++)for(int j=0;j<8&&row<cap();j++)if(peers[j].here==(pass==0)){
-  float xx=x+396*(row%2),yy=469+51*(row/2);row++;
+ for(int pass=0;pass<2;pass++)for(int j=0;j<NPLAY&&row<cap();j++)if(peers[j].here==(pass==0)){
+  float xx=x+396*(row%2),yy=481+40*(row/2);row++;
   bool member=peers[j].here;
-  rect(xx,yy,384,44,member?0x263843:0x1b2a34);
-  rect(xx,yy,5,44,member?jersey(j):0x394751);
+  rect(xx,yy,384,35,member?0x263843:0x1b2a34);
+  rect(xx,yy,5,35,member?jersey(j):0x394751);
   if(member){
-   text(peers[j].name,xx+20,yy+29,width(peers[j].name,20)>239?18:20,snow);
-   if(!j||j==me)text(j==me?(j?"Ты":"Ты • Хост"):"Хост",xx+364,yy+28,16,jersey(j),0,1);
-  }else text("Свободно",xx+20,yy+29,17,0x8c9fa7);
+   text(peers[j].name,xx+20,yy+24,18,snow);
+   if(!j||j==me)text(j==me?(j?"Ты":"Ты • Хост"):"Хост",xx+364,yy+23,16,jersey(j),0,1);
+  }else text("Свободно",xx+20,yy+24,17,0x8c9fa7);
+ }
+ if(rule==PLANT&&cap()<=6){
+  text("В матче всегда 5 на 5. Команды меняются сторонами каждый раунд.",x,641,18,faded);
  }
  if(rule==DUO){
-  text("Вдвоём вы играете в одной команде против двух ботов.",x,605,18,snow);
+  text("Вдвоём вы играете в одной команде против двух ботов.",x,603,18,snow);
   text("Свободные места займут боты. При четырёх игроках ботов нет.",x,639,17,faded);
  }
  if(button(hosting?"Закрыть комнату":"Выйти",x,697,315,2)){cancel();return;}
  if(hosting){
   if(button("Начать игру",x+393,697,382,1)||tap[13]){
-   if((rule==PLANT||rule==DM)&&count()<2)status("Нужно от двух игроков. Для игры с ботами выбери «Быстрая игра».");
+   if(rule==DM&&count()<2)status("Нужно от двух игроков. Для игры с ботами выбери «Быстрая игра».");
    else startMatch();
   }
  }else text("Ждём старта от создателя",x+778,739,21,orange,0,1);
- text(!hosting?"Карту и режим выбирает создатель комнаты.":roundMode()?"Пригласи друзей до начала матча. Удерживай F для действия на точке.":"Подключиться по коду можно и после старта.",x,802,16,faded);
+ const char* info=rule==PLANT&&count()<10?"Лимит включает создателя. Свободные места в командах займут боты.":
+  roundMode()?"Лимит включает создателя. Войти можно только до начала матча.":"Лимит включает создателя. По коду можно войти и после старта.";
+ text(notice[0]?notice:info,x,802,16,notice[0]?orange:faded);
 }
 void healthUI(int hp,float hurt){
  U c=hp<=25?0xff5945:hp<=50?orange:0x63e2c5;
@@ -97,16 +110,16 @@ void respawnUI(float t){
  text(num(int(mx(0,t)+.99f)),c+100,530,23,orange);text("с",c+130,529,21);
 }
 void board(){
- float x=W*.5f-314,y=202;
+ float x=W*.5f-314,y=count()>8?167:202;
  rect(x-22,y-45,672,109+count()*53,ink,.96);
  badge(x,y-14,22);text(title(rule),x+37,y+4,25,snow);
  text(level(),x+626,y+2,18,faded,0,1);
  text("ИГРОК",x+17,y+44,15,faded,0,0,1.4);
  text("HP",x+339,y+44,15,faded,0,1);text("ОЧКИ",x+468,y+44,15,faded,0,1);text("СМЕРТИ",x+605,y+44,15,faded,0,1);
- bool done[8]={};
+ bool done[NPLAY]={};
  for(int row=0;row<count();row++){
   int id=-1;
-  for(int j=0;j<8;j++)if(peers[j].here&&!done[j]){
+  for(int j=0;j<NPLAY;j++)if(peers[j].here&&!done[j]){
    if(id<0||(roundMode()&&unit[j].team<unit[id].team)||((!roundMode()||unit[j].team==unit[id].team)&&unit[j].kills>unit[id].kills))id=j;
   }
   if(id<0)break;

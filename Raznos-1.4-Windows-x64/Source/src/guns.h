@@ -3,7 +3,7 @@
 void weaponView(){
  if((Net::playing?Net::dead():!soloHP)||driving>=0||mode==ROOMS||mode==LOBBY_SCREEN||mode==MENU||((mode==SETTINGS||mode==HOW)&&backTo==MENU))return;
  nb=0;
- float rel=reload>0?sn(PI*reload/reloadSecs[weapon]):0;
+ float rel=weapon!=KNIFE&&reload>0?sn(PI*reload/reloadSecs[weapon]):0;
  float drop=swapAnim*swapAnim*5+rel*.13f+sprint*.09f;
  float bob=sn(pl.step)*walkAmt*(1-.82f*aim);
  float dx=weapon==2?.295f:.241f;
@@ -20,7 +20,23 @@ void weaponView(){
   for(int j=0;j<4;j++)box(g,{-.033f,.016f,-.104f+.027f*j},{.075,.066,.023},0x434945);
   box(g,{.058,.01,-.058},{.036,.049,.097},0x353c3b);
  };
- if(weapon==0){
+ if(weapon==KNIFE){
+  float t=1-kick,slash=sn(PI*t);
+  f=frame({.219f-.354f*slash,-.205f-drop+.126f*slash+.012f*bob,-.49f-.16f*slash},
+          -.59f+slash*1.52f,.37f-.38f*slash).roll(-.36f+slash*1.12f);
+  hand({.01f,-.044f,.017f},.6f);
+  b(0,0,0,.066,.074,.26,black);
+  for(int j=0;j<6;j++)b(0,0,.097f-.036f*j,.071,.081,.013,edge);
+  b(0,0,.134,.072,.077,.022,accent);
+  b(0,.008,-.137,.075,.166,.029,black);b(0,0,-.155,.06,.122,.016,accent);
+  for(int j=0;j<18;j++){
+   float w=1-cut((j-10)*.113f),z=-.171f-.016f*j,h=.105f*w;
+   b(0,.05f-h*.5f,z,.023,h,.0163,0x829eaa);
+   b(0,.054f-h,z,.026,.014f*w,.0163,0xd3e0e5);
+   if(j<12)b(.012f,.026,z,.003,.012,.0163,0x394857);
+  }
+  f=frame({-.3f,.03f*slash-.253f-drop,-.54f},.3,.22).roll(.29);hand({0,0,0},.36f);
+ }else if(weapon==0){
   hand({.006,-.085,.06},.67);
   hand({-.077f,-.098f-rel*.23f,.017},.52f);
   box(f.local({0,-.101,.073}).pitch(.21),{},{.084,.205,.107},black);
@@ -69,7 +85,7 @@ void weaponView(){
   }
   muzzle={0,0,-.72};
  }
- if(flash>0){
+ if(flash>0&&weapon!=KNIFE){
   Frame g=f.local(muzzle).roll(rr(2));float a=flash/.074f;
   for(int i=0;i<4;i++)box(g.roll(i*.785f),{0,0,-.092},{.044f*a,.36f*a,.18f*a},0xff9416,1);
   box(g,{0,0,-.11},{.105,.093,.37f*a},0xffe98e,1);

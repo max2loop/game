@@ -92,7 +92,7 @@ void edit(int which,const char* value,const char* ph,float x,float y,float w){
 void top(float x,const char* title){
  rect(0,0,W,H,0x0b1621,.66);rect(x-56,67,892,766,0x101b23,.985);
  badge(x,121,26);text(title,x+45,150,51,snow,1);
- text("РАЗНОС   /   1.3",x+780,140,15,faded,0,1,1.8f);
+ text("РАЗНОС   /   1.4",x+780,140,15,faded,0,1,1.8f);
  rect(x,180,780,2,0x334450);
 }
 void roomsUI(){
@@ -149,9 +149,9 @@ void roomsUI(){
 void hudUI(){
  float x=W-256,y=showFPS?67:32;
  rect(x,y,217,43,ink,.87,4);badge(x+15,y+14,18);
- text(practice?"ИГРОКИ":"В КОМНАТЕ",x+45,y+28,15,snow,0,0,1.2f);text(num(count()),x+165,y+29,20,orange);text("/",x+181,y+29,18);text(num(practice?count():cap()),x+193,y+29,18);
+ text(practice?"ИГРОКИ":"В КОМНАТЕ",x+45,y+28,15,snow,0,0,1.2f);text(num(count()),x+161,y+29,19,orange,0,1);text("/",x+166,y+29,17);text(num(matchSize()),x+205,y+29,18,snow,0,1);
  if(!hosting&&!gotState){hintBox("Загрузка карты",356);return;}
- for(int i=0;i<8;i++)if(i!=me&&peers[i].here&&unit[i].hp&&!enemy(me,i)){
+ for(int i=0;i<NPLAY;i++)if(i!=me&&peers[i].here&&unit[i].hp&&!enemy(me,i)){
   auto& a=peers[i].actor;V p=a.player.p;
   if(showMap){
    float sc=179.f/(rooftop?100:384);float px=127.5f+p.x*sc,py=769.5f+p.z*sc;

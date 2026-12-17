@@ -129,3 +129,23 @@ void landing(float velocity);
 bool spectator();
 void drawObjective();
 }
+
+enum Item{SIDEARM,AUTO,RPG,KNIFE};
+constexpr int starter=(1<<SIDEARM)|(1<<KNIFE);
+constexpr int prices[]={0,2000,3800,0};
+constexpr int maxCash=16000;
+struct Wallet{
+ int cash,items;
+ bool owns(int id)const{return U(id)<4&&(items&(1<<id));}
+ void earn(int value){cash=cash+value>maxCash?maxCash:cash+value;}
+ bool acquire(int id){
+  if(U(id)>=4)return false;
+  if(owns(id))return true;
+  if(cash<prices[id])return false;
+  cash-=prices[id];items|=1<<id;return true;
+ }
+};
+Wallet soloKit;
+bool shopping;
+namespace Net{ Wallet& bag(int i); }
+Wallet& equipment(){return Net::playing?Net::bag(Net::activeSlot):soloKit;}

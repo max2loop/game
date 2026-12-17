@@ -20,7 +20,7 @@ struct Actor{
  }
 };
 struct Input{
- U heldBits,pressed,seq;int scroll;float yaw,pitch;
+ U heldBits,pressed,seq;int scroll,order;float yaw,pitch;
 };
 struct Peer{
  bool here,bot;char name[13];Actor actor;Input command;int cursor;U ack;float age;
@@ -30,12 +30,12 @@ int me=-1;
 bool session,relay,waiting;int localChoice;
 Key secret;U ip;
 char invite[17],nickname[13],typedCode[17],serverIP[16],notice[140];
-const U colors[]={0xffac27,0x56eada,0xff8653,0x87baff,0xb1e871,0xf6a7c7,0xb697ff,0xf5ebbf};
+const U colors[]={0xffac27,0x56eada,0xff8653,0x87baff,0xb1e871,0xf6a7c7,0xb697ff,0xf5ebbf,0x68beff,0xd1e485};
 Sock listener=invalid;
-Link links[8];
+Link links[NPLAY];
 float keepTimer,syncClock,connectAge,rateClock;
 int deleted[T],deletedCount;
-constexpr int keys[]={'W','A','S','D',16,17,'C',32,1,2,'R','E','1','2','3','F'};
+constexpr int keys[]={'W','A','S','D',16,17,'C',32,1,2,'R','E','1','2','3','F','4'};
 Input toSend;V pendingLook;V totals[256];U seq;
 int count(){int n=0;for(auto& a:peers)if(a.here)n++;return n;}
 bool occupied(int i){
@@ -49,7 +49,7 @@ void effect(int type,V a,V b){if(!practice&&effectN<128)effects[effectN++]={type
 void status(const char* txt){copyStr(notice,txt,139);}
 void defaults(int i){
  Peer& p=peers[i];p.command={};p.ack=0;p.cursor=0;
- p.actor={};auto& a=p.actor;a.car=a.nearby=-1;a.gun=1;a.change=.35f;a.help=5;
+ p.actor={};auto& a=p.actor;a.car=a.nearby=-1;a.gun=0;a.change=.35f;a.help=5;
  for(int k=0;k<3;k++)a.rounds[k]=mags[k];
  V base={4.f-(i%4)*2.65f,1,13.f+(i/4)*3.25f};
  if(!clearFeet(base)){
@@ -60,7 +60,7 @@ void defaults(int i){
 #include "match.h"
 #include "bots.h"
 void stop(const char* why=nullptr){
- rooftop=practice=false;mapId=rule=0;watch=-1;match={};memset(unit,0,sizeof(unit));
+ rooftop=practice=false;mapId=rule=0;roomLimit=NPLAY;watch=-1;match={};memset(unit,0,sizeof(unit));
  if(listener!=invalid){closeFd(listener);listener=invalid;}
  for(auto& l:links)l.close();
  session=waiting=playing=hosting=false;me=-1;activeSlot=0;relay=false;
@@ -82,13 +82,13 @@ void broadcast(int kind,const Packet& p){
 }
 void roster(){
  if(!playing)assign();
- msg.init();msg.w(rule);msg.w(mapId);
+ msg.init();msg.w(rule);msg.w(mapId);msg.w(cap());
  for(int i=0;i<NPLAY;i++){msg.w(peers[i].here);msg.w(peers[i].bot);msg.w(unit[i].team);msg.writeName(peers[i].name);}
  broadcast(ROSTER,msg);
 }
 void playerName(int i,const char* s){
  if(*s)copyStr(peers[i].name,s,12);
- else{copyStr(peers[i].name,"PLAYER",12);peers[i].name[6]='1'+i;}
+ else{copyStr(peers[i].name,"PLAYER",12);if(i==9){peers[i].name[6]='1';peers[i].name[7]='0';}else peers[i].name[6]='1'+i;}
 }
 void lobby(){
  playing=rooftop=false;dropBots();match={};watch=-1;notice[0]=0;mode=LOBBY_SCREEN;backTo=MENU;capture(false);reset(false);
@@ -109,7 +109,7 @@ void beginRound(){
 }
 void startMatch(){
  match={};
- for(int i=0;i<8;i++){int team=unit[i].team;unit[i]={};unit[i].team=team;}
+ for(int i=0;i<NPLAY;i++){int team=unit[i].team;unit[i]={};unit[i].team=team;}
  if(hosting){addBots();assign();roster();}
  beginRound();
 }
@@ -163,7 +163,7 @@ void admit(int i,const char* n){
 void gather(Input& c){
  c.heldBits=0;
  if(mode!=PLAY||!focused||match.reason||dead())return;
- for(int i=0;i<16;i++){
+ for(int i=0;i<17;i++){
   if(held[keys[i]])c.heldBits|=1u<<i;
   if(tap[keys[i]])c.pressed|=1u<<i;
  }
@@ -174,6 +174,7 @@ void gather(Input& c){
 void transmit(){
  msg.init();msg.w4(++seq);msg.w2(toSend.heldBits);msg.w2(toSend.pressed);
  msg.w(toSend.scroll+1);msg.w2(int(toSend.yaw*4)+32768);msg.w2(int(toSend.pitch*4)+32768);
+ msg.w(toSend.order|((toSend.pressed>>16)&1u)*8);
  sendTo(0,INPUT,msg);
  float k=.00205f*(1-aim*.5f);
  pendingLook+=xyz(toSend.yaw*k,-toSend.pitch*k,0);
@@ -185,6 +186,8 @@ void readInput(int i,Packet& p){
  int sc=p.r()-1;if(sc)c.scroll=sc>0?1:-1;
  c.yaw=cut(c.yaw+(p.r2()-32768)*.25f,-6000,6000);
  c.pitch=cut(c.pitch+(p.r2()-32768)*.25f,-6000,6000);
+ int extra=p.r();if(extra&8)c.pressed|=1u<<16;
+ if((extra&7)>0&&(extra&7)<=4)c.order=extra&7;
 }
 void simulate(float dt){
  if(match.reason){
@@ -201,7 +204,8 @@ void simulate(float dt){
   if(i==0){if(mode!=PLAY||!focused){memset(tap,0,256);memset(held,0,256);mdx=mdy=0;wheel=0;}}
   else{
    Input& c=a.command;memset(held,0,256);memset(tap,0,256);
-   for(int j=0;j<16;j++){held[keys[j]]=c.heldBits&(1u<<j);tap[keys[j]]=c.pressed&(1u<<j);}
+   for(int j=0;j<17;j++){held[keys[j]]=c.heldBits&(1u<<j);tap[keys[j]]=c.pressed&(1u<<j);}
+   if(c.order){purchase(c.order-1);c.order=0;}
    wheel=c.scroll;mdx=c.yaw;mdy=c.pitch;sens=1;
    c.pressed=0;c.scroll=0;c.yaw=c.pitch=0;a.ack=c.seq;
    volume=oldVol*cut(21.f/mx(1,(pl.p-peers[0].actor.player.p).len()),.04f,.78f);
@@ -212,7 +216,7 @@ void simulate(float dt){
   if(held[1]||tap[1])unit[i].shield=0;
   V before=pl.p;
   updateActor(dt);
-  if(a.bot&&driving<0)for(int j=0;j<8;j++)if(j!=i&&peers[j].here&&unit[j].hp){
+  if(a.bot&&driving<0)for(int j=0;j<NPLAY;j++)if(j!=i&&peers[j].here&&unit[j].hp){
    V d=pl.p-peers[j].actor.player.p;
    if(d.len2()<2&&d.len2()<(before-peers[j].actor.player.p).len2()){
     pl.p.x=before.x;pl.p.z=before.z;
@@ -242,7 +246,7 @@ void writeMatch(Packet& p){
  p.w(m.winner+1);p.w(m.reason);p.w(m.leader+1);p.w(m.finished);
  putF(p,m.remaining);unitF(p,m.progress);putF(p,m.intermission);
  for(auto& u:unit){
-  p.w(u.hp);p.w2(u.kills);p.w2(u.losses);p.w(u.team);putF(p,u.respawn);putF(p,u.shield);unitF(p,u.hurt);
+  p.w2(u.kit.cash);p.w(u.kit.items);p.w(u.hp);p.w2(u.kills);p.w2(u.losses);p.w(u.team);putF(p,u.respawn);putF(p,u.shield);unitF(p,u.hurt);
  }
 }
 bool readMatch(Packet& p){
@@ -251,8 +255,10 @@ bool readMatch(Packet& p){
  m.wins[0]=p.r();m.wins[1]=p.r();m.attacker=p.r();m.carrier=p.r()-1;m.armed=p.r()-1;m.working=p.r()-1;
  m.winner=p.r()-1;m.reason=p.r();m.leader=p.r()-1;m.finished=p.r();
  m.remaining=getF(p);m.progress=unitF(p);m.intermission=getF(p);
- if(m.attacker>1||m.carrier>=8||m.armed>=sites()||m.working>=8||m.winner>=(roundMode()?2:8)||m.reason>FORFEIT||m.leader>=8||m.remaining<0||m.intermission<0)return false;
+ if(m.attacker>1||m.carrier>=NPLAY||m.armed>=sites()||m.working>=NPLAY||m.winner>=(roundMode()?2:NPLAY)||m.reason>FORFEIT||m.leader>=NPLAY||m.remaining<0||m.intermission<0)return false;
  for(auto& u:unit){
+  u.kit.cash=p.r2();u.kit.items=p.r();
+  if(u.kit.cash>maxCash||u.kit.items>15||(u.kit.items&&(u.kit.items&starter)!=starter))return false;
   u.hp=p.r();u.kills=p.r2();u.losses=p.r2();u.team=p.r();u.respawn=getF(p);u.shield=getF(p);u.hurt=unitF(p);
   if(u.hp>100||u.team>1||u.respawn<0||u.shield<0)return false;
  }
@@ -264,7 +270,7 @@ void writeState(){
  Packet& p=msg;p.init();p.w4(score);p.w4(U(gameTime*1000));writeMatch(p);
  putF(p,trainX,80);putF(p,trainV);p.w(derailed);p.w(freight);p.w(trainBroken);
  for(int j=0;j<6;j++){putF(p,carDrop[j]);putA(p,carTilt[j]);}
- for(int i=0;i<8;i++){
+ for(int i=0;i<NPLAY;i++){
   Peer& peer=peers[i];p.w(peer.here);if(!peer.here)continue;
   const Actor& a=peer.actor;const auto& m=a.player;
   p.w4(peer.ack);putV(p,m.p);putV(p,m.v);putA(p,m.yaw);putA(p,m.pitch);putA(p,m.step);unitF(p,m.crouch);
@@ -288,16 +294,16 @@ bool readState(Packet& p){
  if(U(score)>T||!readMatch(p))return false;
  trainX=getF(p,80);trainV=getF(p);derailed=p.r()!=0;freight=p.r()!=0;trainBroken=p.r();
  for(int j=0;j<6;j++){carDrop[j]=getF(p);carTilt[j]=getA(p);}
- for(int i=0;i<8;i++){
+ for(int i=0;i<NPLAY;i++){
   if(!p.r()){if(i==me)return false;continue;}
   auto& peer=peers[i];Actor& a=peer.actor;Player& m=a.player;
   peer.ack=p.r4();m.p=getV(p);m.v=getV(p);m.yaw=getA(p);m.pitch=getA(p);m.step=getA(p);m.crouch=unitF(p);
   m.ground=p.r()!=0;a.car=p.r()-1;a.nearby=p.r()-1;a.gun=p.r();
-  if(a.gun>2||a.car>=carN||a.nearby>=carN||ab(m.p.x)>216||ab(m.p.z)>216||m.p.y< -4||m.p.y>100)return false;
+  if(!unit[i].kit.owns(a.gun)||a.car>=carN||a.nearby>=carN||ab(m.p.x)>216||ab(m.p.z)>216||m.p.y< -4||m.p.y>100)return false;
   for(int j=0;j<3;j++){a.rounds[j]=p.r();if(a.rounds[j]>mags[j])return false;}
   a.load=getF(p);a.zoom=unitF(p);a.recoil=unitF(p);a.flame=unitF(p);a.hit=unitF(p);
   a.change=unitF(p);a.wobble=unitF(p);a.run=unitF(p);a.walk=unitF(p);a.shock=unitF(p);a.help=getF(p);
-  if(a.load<0||a.load>2)return false;
+  if(a.load<0||a.load>2||(a.gun==KNIFE&&a.load>0))return false;
  }
  if(p.r()!=carN)return false;
  for(int i=0;i<carN;i++){
@@ -330,9 +336,10 @@ bool readFX(Packet& p){
  int n=p.r();if(n>128)return false;
  for(int j=0;j<n;j++){
   int kind=p.r(),i=p.r();V a=getV(p,40),b=getV(p,40);
-  if(i>=8||kind>3)return false;
+  if(i>=NPLAY||kind>4)return false;
   float dist=mx(1,(a-pl.p).len());
-  if(kind==3){
+  if(kind==4){play(SWISH,cut(12/dist,.04,1));}
+  else if(kind==3){
    play(BOOM,cut(44/dist,.14,1));power=4;flare=a;
    for(int k=0;k<93;k++)emit(a+noise(2),noise(14)+up*5,.25f+rf()*.5f,.5f+rf()*1.7f,k%2?0xff771a:0xffdf6c,2);
    for(int k=0;k<48;k++)emit(a+noise(3),noise(5)+up*8,.6f+rf()*1.6f,1.1f+rf()*2,0x847b70,1);
@@ -386,22 +393,22 @@ bool process(int idx,int kind,int slot,Packet& p){
    l.verified=true;waiting=false;lobby();return true;
   }
   if(kind!=WELCOME||p.n!=1)return false;
-  int id=p.r();if(id<1||id>7)return false;
+  int id=p.r();if(id<1||id>=NPLAY)return false;
   me=id;l.verified=true;waiting=false;lobby();return true;
  }
  if(kind==PULSE&&p.n==0)return true;
  if(hosting){
-  int i=idx?idx:slot;if(i<1||i>7)return false;
+  int i=idx?idx:slot;if(i<1||i>=NPLAY)return false;
   if(!idx&&relay&&kind==ARRIVE&&p.n==12&&(!peers[i].here||peers[i].bot)){
    char n[13];p.readName(n);admit(i,n);return true;
   }
   if(!idx&&relay&&kind==LEFT){removePeer(i);return true;}
-  if(kind==INPUT&&p.n==13){if(playing&&peers[i].here)readInput(i,p);return true;}
+  if(kind==INPUT&&p.n==14){if(playing&&peers[i].here)readInput(i,p);return true;}
   return false;
  }
- if(kind==ROSTER&&p.n==122){
-  rule=p.r();mapId=p.r();if(rule>DM||mapId>1)return false;
-  for(int j=0;j<8;j++){
+ if(kind==ROSTER&&p.n==3+15*NPLAY){
+  rule=p.r();mapId=p.r();roomLimit=p.r();if(rule>DM||mapId>1||roomLimit<2||roomLimit>maxSeats())return false;
+  for(int j=0;j<NPLAY;j++){
    peers[j].here=p.r()!=0;peers[j].bot=p.r()!=0;unit[j].team=p.r();
    if(unit[j].team>1)return false;p.readName(peers[j].name);
   }
@@ -419,16 +426,16 @@ void poll(float dt){
  if(!session)return;
  if(waiting){connectAge+=dt;if(connectAge>9){stop("Нет ответа. Проверь код и доступность сети.");return;}}
  if(listener!=invalid){
-  for(int k=0;k<8;k++){
+  for(int k=0;k<NPLAY;k++){
    Sock s=accept(listener,nullptr,nullptr);if(s==invalid)break;
-   int slot=1;while(slot<8&&links[slot].live)slot++;
+   int slot=1;while(slot<NPLAY&&links[slot].live)slot++;
    if(!tune(s)){closeFd(s);continue;}
-   if(slot==8){B err[]={1,0,ERRORMSG,0,1};writeFd(s,err,5);closeFd(s);continue;}
+   if(slot==NPLAY){B err[]={1,0,ERRORMSG,0,1};writeFd(s,err,5);closeFd(s);continue;}
    links[slot].attach(s);
   }
  }
  keepTimer-=dt;
- for(int idx=0;idx<8&&session;idx++){
+ for(int idx=0;idx<NPLAY&&session;idx++){
   Link& l=links[idx];if(!l.live)continue;
   l.idle+=dt;
   if(keepTimer<=0&&l.verified){msg.init();l.frame(PULSE,0,msg);}
@@ -453,7 +460,7 @@ void tick(float dt){
   if(syncClock>=1.f/30){syncClock-=1.f/30;sync();}
  }else{
   gather(toSend);rateClock+=dt;
-  if(rateClock>=1.f/60||toSend.pressed){rateClock=0;transmit();}
+  if(rateClock>=1.f/60||toSend.pressed||toSend.order){rateClock=0;transmit();}
   float k=.00205f*(1-aim*.5f);
   lookOffset=(match.reason||dead())?V{}:pendingLook-ackLook+xyz(toSend.yaw*k,-toSend.pitch*k,0);
   cameraOffset*=mx(0,1-26*dt);
@@ -462,7 +469,7 @@ void tick(float dt){
  }
 }
 void drawPlayers(){
- for(int i=0;i<8;i++)if(i!=me&&peers[i].here&&unit[i].hp){
+ for(int i=0;i<NPLAY;i++)if(i!=me&&peers[i].here&&unit[i].hp){
   auto& a=peers[i].actor;if(a.car>=0)continue;
   Player& m=a.player;if((m.p+up*2.7f-eye).len2()<1.45f)continue;float low=m.crouch;
   Frame f=frame(m.p,m.yaw);float walk=sn(m.step)*a.walk*(.58f-.28f*low);
@@ -486,6 +493,14 @@ void drawPlayers(){
    V shoulder=torso.at({.7f*s,1.06,0}),hand=gun.at({-.11f,.0f,s==1?-.61f:-1.22f});
    V elbow=mix(shoulder,hand,.47f)-up*.32f;
    rod(shoulder,elbow,.42,c);rod(elbow,hand,.33,0x2d3f4a);cube(hand,uni(.37),dark);
+  }
+  if(a.gun==KNIFE){
+   Frame k=gun.local({-.11f,0,-.61f}).pitch(.74f-1.6f*a.recoil);
+   box(k,{0,0,-.1},{.12,.14,.53},0x222f3b);
+   box(k,{0,0,-.4},{.17,.37,.09},0xf7a02b);
+   box(k,{0,0,-.85},{.09,.22,.85},0xd2e1e4);
+   box(k,{0,.04,-1.34},{.07,.13,.23},0x93afba);
+   continue;
   }
   float len=a.gun==0?1:a.gun==1?2:2.43f;
   box(gun,{0,.13f,-.15f-len*.5f},a.gun==2?xyz(.4,.42,len):xyz(.22,.31,len),a.gun==2?0x637342:dark);

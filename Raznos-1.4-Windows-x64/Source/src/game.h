@@ -6,7 +6,7 @@ void reset(bool task){
  if(rooftop)makeRoof();else makeCity();soloHP=100;soloFlash=soloSpawn=0;challenge=task;remain=150;gameTime=0;
  pl={{4,1.02,13},{},.16,.101,0,true};
  for(int i=0;i<3;i++)ammo[i]=mags[i];
- weapon=1;frags=score=nf=np=0;nearCar=-1;hint=7;
+ shopping=false;soloKit={8000,starter};weapon=SIDEARM;frags=score=nf=np=0;nearCar=-1;hint=7;
  for(int i=0;i<6;i++)carDrop[i]=carFall[i]=carTilt[i]=0;
  trainX=5;trainV=16;trainWait=trainHorn=0;trainBroken=0;derailed=freight=false;
  shake=kick=aim=flash=hitMark=reload=stun=power=sprint=engine=rumble=resetPrompt=fireClock=walkAmt=footClock=delay=0;
@@ -243,11 +243,36 @@ void vehicle(float dt){
  pl.p=a.p+up*2;engine=ab(a.speed)+1;
 }
 void setGun(int k){
- if(k==weapon)return;weapon=k;swapAnim=.33f;reload=0;fireClock=.2;aim=0;play(LOAD);
+ if(k==weapon||!equipment().owns(k))return;weapon=k;swapAnim=.33f;reload=kick=flash=0;fireClock=.2;aim=0;play(LOAD);
+}
+bool purchase(int id){
+ if(driving>=0||!equipment().acquire(id))return false;
+ setGun(id);return true;
+}
+void swing(){
+ if(fireClock>0||(!tap[1]&&!held[1]))return;
+ fireClock=.48f;kick=1;flash=aim=reload=0;play(SWISH);
+ V p=playerEye(),d=look();Ray a=ray(p,d,4.2f);
+ if(Net::playing){
+  Net::intercept(a,p,d,Net::activeSlot);
+  if(Net::hosting)Net::effect(4,p,a.p);
+ }
+ if(a.enemy>=0){Net::directHit(a.enemy,false);hitMark=.14f;}
+ else if(a.person>=0){knockDown(a.person,d);hitMark=.12f;}
+ else if(a.i>=0){
+  U c=cells[a.i];chips(a.p,c,4,3);
+  if((c>>24)==GLASS||(c>>24)==WOOD||(c>>24)==LEAF){
+   removeBlock(cx(a.i),cy(a.i),cz(a.i));hitMark=.1f;
+  }
+ }
 }
 void shooting(float dt){
- if(wheel)setGun((weapon+(wheel>0?2:1))%3);
- for(int i=0;i<3;i++)if(tap[49+i])setGun(i);
+ if(wheel)for(int j=1;j<=4;j++){
+  int next=(weapon+(wheel>0?3:1)*j)%4;
+  if(equipment().owns(next)){setGun(next);break;}
+ }
+ for(int i=0;i<4;i++)if(tap[49+i])setGun(i);
+ if(weapon==KNIFE){swing();return;}
  aim=lerp(aim,held[2]&&reload<=0?1:0,cut(dt*14));
  if(reload>0){
   float prev=reload;reload-=dt;
@@ -296,7 +321,7 @@ void shooting(float dt){
 void updateActor(float dt){
  float k=.00205f*sens*(1-aim*.5f);
  pl.yaw+=mdx*k;pl.pitch=cut(pl.pitch-mdy*k,-1.48,1.48);
- hint-=dt;resetPrompt-=dt;shake=mx(0,shake-dt*1.8);kick=mx(0,kick-dt*5.7);
+ hint-=dt;resetPrompt-=dt;shake=mx(0,shake-dt*1.8);kick=mx(0,kick-dt*(weapon==KNIFE?2.45f:5.7f));
  fireClock-=dt;swapAnim=mx(0,swapAnim-dt);flash-=dt;hitMark-=dt;stun-=dt;
  if(driving>=0&&cars[driving].hp<=0)leaveCar(driving,true);
  vehicle(dt);
@@ -313,7 +338,7 @@ void update(float dt){
  if(soloHP>0)updateActor(dt);
  else if((soloSpawn-=dt)<=0){
   if(driving>=0){cars[driving].speed=0;cars[driving].parked=true;}
-  driving=nearCar=-1;engine=aim=reload=shake=kick=walkAmt=sprint=0;soloHP=100;
+  driving=nearCar=-1;engine=aim=reload=shake=kick=walkAmt=sprint=0;soloHP=100;soloKit={8000,starter};weapon=SIDEARM;
   V spot={4,1,13};if(!clearFeet(spot))for(int j=1;j<100;j++){V q=spot+side(2.4f*j)*(.5f*j);if(clearFeet(q)){spot=q;break;}}
   pl={spot,{},.16f,.101f,0,true};for(int i=0;i<3;i++)ammo[i]=mags[i];
  }

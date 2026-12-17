@@ -1,6 +1,6 @@
 // Local opponents use the same movement, reload, hit checks and timers as human players.
 struct Mind{V goal,next;float path,wait,focus;int target;};
-Mind minds[8];
+Mind minds[NPLAY];
 constexpr int grid=112;
 V route(V from,V goal){
  static int prev[grid*grid],queue[grid*grid];
@@ -39,11 +39,12 @@ V route(V from,V goal){
  return point(k);
 }
 void botKeys(int i,float dt){
+ if(!equipment().owns(AUTO)&&equipment().cash>=prices[AUTO])purchase(AUTO);
  Mind& b=minds[i];b.wait-=dt;b.path-=dt;
  auto& u=unit[i];auto& r=match;
  bool task=roundMode()&&(r.carrier==i||(r.armed>=0&&u.team!=r.attacker));
  V eyes=playerEye();int target=-1;float best=110;
- for(int j=0;j<8;j++)if(peers[j].here&&enemy(i,j)&&unit[j].hp&&!unit[j].shield){
+ for(int j=0;j<NPLAY;j++)if(peers[j].here&&enemy(i,j)&&unit[j].hp&&!unit[j].shield){
   auto& t=peers[j].actor.player;
   V offset=t.p+up*(2.08f-t.crouch)-eyes;float d=offset.len();
   if(d<best&&ray(eyes,offset.unit(),d,false).i<0){target=j;best=d;}
@@ -61,7 +62,7 @@ void botKeys(int i,float dt){
  else if(b.wait<=0||flat(b.goal-pl.p).len()<2){
   b.wait=4+rf()*3;
   float dist=10000;
-  for(int j=0;j<8;j++)if(peers[j].here&&enemy(i,j)&&unit[j].hp){
+  for(int j=0;j<NPLAY;j++)if(peers[j].here&&enemy(i,j)&&unit[j].hp){
    V p=peers[j].actor.player.p;
    float d=(pl.p-p).len()+rf()*16;
    if(d<dist){dist=d;b.goal=p;}
@@ -69,7 +70,7 @@ void botKeys(int i,float dt){
  }
  if(b.path<=0||flat(pl.p-b.next).len2()<.34f){b.next=route(pl.p,b.goal);b.path=.36f+rf()*.12f;}
  V move=flat(b.next-pl.p).unit(),dir=move;
- for(int j=0;j<8;j++)if(i!=j&&peers[j].here&&unit[j].hp){
+ for(int j=0;j<NPLAY;j++)if(i!=j&&peers[j].here&&unit[j].hp){
   V d=flat(pl.p-peers[j].actor.player.p);
   float distance=d.len();
   if(distance<2.8f)move=(move+d.unit()*(2.8f-distance)*1.25f).unit();
@@ -86,7 +87,7 @@ void botKeys(int i,float dt){
  mdy=-cut(upErr,-dt*2,dt*2)/.00205f;
  if(target>=0&&b.focus>.47f+.06f*i&&ab(err)<.10f&&ab(upErr)<.15f&&sn(gameTime*4.6f+i)>.04f){
   held[1]=true;
-  if(fireClock<=0){mdx+=rr(18);mdy+=rr(13);}
+  if(fireClock<=0){tap[1]=true;mdx+=rr(18);mdy+=rr(13);}
  }
  if(task||target<0||best>24){
   float x=dot(side(pl.yaw),move),z=dot(front(pl.yaw),move);

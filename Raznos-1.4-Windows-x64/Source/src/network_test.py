@@ -20,7 +20,7 @@ def run(relay,number):
   guests=[launch(bin,code) for _ in range(number-1)]
   assert host.stdout.readline().startswith('START')
   assert host.stdout.readline().startswith('LATE')
-  if number<8:guests.append(launch(bin,code,'late'))
+  if number==2:guests.append(launch(bin,code,'late'))
   else:
    full=launch(bin,code,'late')
    assert full.communicate(timeout=5)[0].startswith('REJECT')
@@ -40,5 +40,7 @@ def run(relay,number):
 run(False,2)
 run(True,2)
 if '--full' in sys.argv:
- run(False,8)
- run(True,8)
+ run(False,4)
+ run(True,4)
+ run(False,10)
+ run(True,10)

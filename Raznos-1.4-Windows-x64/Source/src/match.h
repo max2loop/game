@@ -1,10 +1,11 @@
 // Included in Net. The host resolves all damage, scoring and objective timers.
 struct Soldier{
- int hp,kills,losses,team;
+ int hp,kills,losses,team;Wallet kit;
  float respawn,shield,hurt;
  bool action;
 };
-Soldier unit[8];
+Soldier unit[NPLAY];
+Wallet& bag(int i){return unit[i].kit;}
 constexpr U teamColor[2]={0xff9842,0x42d8dc};
 struct Match {
  int wins[2],attacker,carrier,armed,working,winner,reason,leader;
@@ -21,21 +22,28 @@ int watch=-1;
 bool dead(){return me>=0&&playing&&unit[me].hp<=0;}
 bool enemy(int a,int b){return a!=b&&rule!=FREE&&(rule==DM||unit[a].team!=unit[b].team);}
 U jersey(int i){return roundMode()?teamColor[unit[i].team]:colors[i];}
-int cap(){return rule==DUO?4:8;}
+int roomLimit=NPLAY;
+int maxSeats(){return rule==DUO?4:NPLAY;}
+int cap(){return roomLimit<maxSeats()?roomLimit:maxSeats();}
+int matchSize(){return roundMode()?maxSeats():practice?count():cap();}
+bool setLimit(int n){
+ if(!hosting||playing||practice||n<2||n>maxSeats()||n<count())return false;
+ roomLimit=n;notice[0]=0;roster();return true;
+}
 int humans(){int n=0;for(auto& p:peers)if(p.here&&!p.bot)n++;return n;}
 void dropBots(){for(auto& p:peers)if(p.bot)p={};}
 void assign(){
  int n=0;
- for(int i=0;i<8;i++)if(peers[i].here){
+ for(int i=0;i<NPLAY;i++)if(peers[i].here){
   unit[i].team=n%2;n++;
  }
- if(rule==DUO&&humans()==2)for(int i=0;i<8;i++)if(peers[i].here)unit[i].team=peers[i].bot?1:0;
+ if(rule==DUO&&humans()==2)for(int i=0;i<NPLAY;i++)if(peers[i].here)unit[i].team=peers[i].bot?1:0;
 }
 void addBots(){
- int total=rule==DUO?4:practice?(rule==DM?6:rule==PLANT?4:1):0;
- for(int i=1;i<8&&count()<total;i++)if(!peers[i].here){
+ int total=roundMode()?maxSeats():practice?(rule==DM?6:1):0;
+ for(int i=1;i<NPLAY&&count()<total;i++)if(!peers[i].here){
   peers[i]={};peers[i].here=peers[i].bot=true;
-  const char* names[]={"","BOT-FOX","BOT-JET","BOT-NEON","BOT-ZERO","BOT-LIME","BOT-ICE","BOT-AXEL"};
+  const char* names[]={"","BOT-FOX","BOT-JET","BOT-NEON","BOT-ZERO","BOT-LIME","BOT-ICE","BOT-AXEL","BOT-RAY","BOT-ONYX"};
   copyStr(peers[i].name,names[i],12);
  }
 }
@@ -44,23 +52,29 @@ void spawn(int i,bool revive=false){
  int cursor=peer.cursor;U ack=peer.ack;
  defaults(i);
  if(revive){peer.cursor=cursor;peer.ack=ack;}
+ if(!u.kit.items||rule==FREE)u.kit={rule==FREE?8000:1000,starter};
+ else if(revive&&rule==DM)u.kit.earn(500);
+ if(!u.hp)u.kit.items=starter;
+ if(u.kit.owns(AUTO))peer.actor.gun=AUTO;
+ else if(u.kit.owns(RPG))peer.actor.gun=RPG;
  u.hp=100;u.hurt=u.respawn=0;u.action=false;u.shield=rule==DM?1.6f:0;
  V p=peer.actor.player.p;float yaw=.16f,pitch=.101f;
  if(rule==DM){
   // Spread initial positions around the perimeter and respawn away from live opponents.
-  const int order[]={0,4,2,6,1,5,3,7};
+  const int order[]={0,4,2,6,1,5,3,7,8,9};
   float best=-1;
-  for(int j=0;j<8;j++){
-   int k=(order[i]+j)%8;float a=TAU*k/8.f;
+  for(int j=0;j<NPLAY;j++){
+   int k=(order[i]+j)%NPLAY;float a=TAU*k/8.f;
    V v=rooftop?V{sn(a)*42,DECK,cs(a)*32}:V{sn(a)*48,1,cs(a)*48};
    if(rooftop&&k%2)v={sn(a)*48,DECK,cs(a)*42};
    if(!rooftop&&k%2)v={sn(a)*7,1,cs(a)*37};
+   if(k>=8){float d=k==8?1.f:-1.f;v=rooftop?V{14*d,DECK,32*d}:V{29*d,1,-5*d};}
    if(!clearFeet(v))continue;
    bool occupiedSpot=false;
-   for(int a=0;a<8;a++)if((a<i||revive)&&i!=a&&peers[a].here&&unit[a].hp&&(v-peers[a].actor.player.p).len2()<5)occupiedSpot=true;
+   for(int a=0;a<NPLAY;a++)if((a<i||revive)&&i!=a&&peers[a].here&&unit[a].hp&&(v-peers[a].actor.player.p).len2()<5)occupiedSpot=true;
    if(occupiedSpot)continue;
    float dist=1e6;
-   if(revive)for(int b=0;b<8;b++)if(b!=i&&peers[b].here&&unit[b].hp)
+   if(revive)for(int b=0;b<NPLAY;b++)if(b!=i&&peers[b].here&&unit[b].hp)
     dist=mn(dist,(v-peers[b].actor.player.p).len2());
    if(dist>best){best=dist;p=v;}
   }
@@ -68,14 +82,19 @@ void spawn(int i,bool revive=false){
  }else if(roundMode()||rooftop){
   int rank=0;for(int a=0;a<i;a++)if(peers[a].here&&unit[a].team==u.team)rank++;
   bool fromSouth=!roundMode()||u.team==match.attacker;
-  float x=(rank%2?1.f:-1.f)*(rank<2?2.f:6.f);
-  if(!roundMode())x=(i-3.5f)*3;
+  float x=rank==4?0.f:(rank%2?1.f:-1.f)*(rank<2?2.f:6.f);
+  if(!roundMode())x=(i-4.5f)*3;
   p={x,float(rooftop?DECK:1),(fromSouth?1.f:-1.f)*(rooftop?31.f:36.f)};
   yaw=fromSouth?0:PI;pitch=0;
  }
- if(!clearFeet(p))for(int j=1;j<=96;j++){
+ auto available=[&](V q){
+  if(!clearFeet(q))return false;
+  for(int j=0;j<NPLAY;j++)if(j!=i&&(revive||j<i)&&peers[j].here&&unit[j].hp&&(peers[j].actor.player.p-q).len2()<2.3f)return false;
+  return true;
+ };
+ if(!available(p))for(int j=1;j<=96;j++){
   V q=p+side(j*2.39f)*(.23f*j);
-  if(clearFeet(q)){p=q;break;}
+  if(available(q)){p=q;break;}
  }
  peer.actor.player={p,{},yaw,pitch,0,true};
 }
@@ -84,7 +103,7 @@ void initRound(){
  match.carrier=match.armed=match.working=match.winner=match.leader=-1;
  match.reason=RUNNING;match.progress=match.intermission=0;match.finished=false;
  match.remaining=rule==DM?300:roundMode()?90:0;
- for(int i=0;i<8;i++)if(peers[i].here){
+ for(int i=0;i<NPLAY;i++)if(peers[i].here){
   spawn(i);
   if(roundMode()&&unit[i].team==match.attacker&&match.carrier<0)match.carrier=i;
  }
@@ -96,14 +115,14 @@ void damage(int i,int amount,int owner){
  u.hp=u.hp<=amount?0:u.hp-amount;u.hurt=.38f;
  if(u.hp)return;
  u.losses++;u.respawn=roundMode()?0:2.5f;
- if(owner>=0&&owner!=i&&peers[owner].here)unit[owner].kills++;
+ if(owner>=0&&owner!=i&&peers[owner].here){unit[owner].kills++;unit[owner].kit.earn(600);}
  auto& a=peers[i].actor;
  if(a.car>=0){cars[a.car].parked=true;cars[a.car].speed=0;a.car=-1;}
  if(i==activeSlot){driving=-1;engine=0;}
 }
 void landing(float v){damage(activeSlot,int((-v-29)*3),-1);}
 void blastDamage(V p,float size,int owner){
- for(int i=0;i<8;i++)if(peers[i].here&&unit[i].hp){
+ for(int i=0;i<NPLAY;i++)if(peers[i].here&&unit[i].hp){
   auto& a=peers[i].actor;
   V offset=(i==activeSlot?pl.p:a.player.p)+up*1.7f-p;
   float dist=offset.len();
@@ -114,8 +133,8 @@ void blastDamage(V p,float size,int owner){
  }
 }
 void intercept(Ray& result,V p,V dir,int owner){
- if(!hosting||rule==FREE||owner<0||owner>=8)return;
- for(int i=0;i<8;i++)if(peers[i].here&&unit[i].hp&&!unit[i].shield&&enemy(owner,i)){
+ if(!hosting||rule==FREE||owner<0||owner>=NPLAY)return;
+ for(int i=0;i<NPLAY;i++)if(peers[i].here&&unit[i].hp&&!unit[i].shield&&enemy(owner,i)){
   auto& a=peers[i].actor;auto& m=a.player;
   float h=lerp(standingHeight,lowHeight,m.crouch);
   V base=m.p;
@@ -126,8 +145,8 @@ void intercept(Ray& result,V p,V dir,int owner){
  }
 }
 void directHit(int i,bool head){
- int amount=weapon==0?39:25;
- damage(i,amount*(head?2:1),activeSlot);
+ int amount=weapon==SIDEARM?39:25;
+ damage(i,weapon==KNIFE?55:amount*(head?2:1),activeSlot);
 }
 int atSite(V p){
  for(int i=0;i<sites();i++){
@@ -145,7 +164,10 @@ bool eligible(int i){
 void finishRound(int winner,int why){
  if(match.reason)return;
  match.reason=why;match.winner=winner;match.working=-1;match.progress=0;
- if(roundMode()&&winner>=0)match.wins[winner]++;
+ if(roundMode()&&winner>=0){
+  match.wins[winner]++;
+  for(int j=0;j<NPLAY;j++)if(peers[j].here)unit[j].kit.earn(unit[j].team==winner?2000:1200);
+ }
  match.finished=rule==DM||why==FORFEIT||match.wins[0]>=3||match.wins[1]>=3;
  match.intermission=match.finished?6:4;
  play(GLINT);
@@ -155,7 +177,7 @@ void advanceRules(float dt){
   if((match.intermission-=dt)<=0){if(match.finished)lobby();else beginRound();}
   return;
  }
- for(int i=0;i<8;i++)if(peers[i].here){
+ for(int i=0;i<NPLAY;i++)if(peers[i].here){
   auto& u=unit[i];
   u.hurt=mx(0,u.hurt-dt);u.shield=mx(0,u.shield-dt);
   if(!u.hp&&!roundMode()&&(u.respawn-=dt)<=0)spawn(i,true);
@@ -166,7 +188,7 @@ void advanceRules(float dt){
  if(match.armed>=0&&int(match.remaining*2)!=previous&&(match.remaining<6||previous%2))play(CLICK,.62f);
  if(rule==DM){
   int best=-1,who=-1;
-  for(int i=0;i<8;i++)if(peers[i].here){
+  for(int i=0;i<NPLAY;i++)if(peers[i].here){
    int score=unit[i].kills;
    if(score>best){best=score;who=i;}else if(score==best)who=-1;
   }
@@ -176,7 +198,7 @@ void advanceRules(float dt){
  }
  int atk=match.attacker,def=1-atk;
  int alive[2]={},total[2]={};
- for(int i=0;i<8;i++)if(peers[i].here){int t=unit[i].team;total[t]++;if(unit[i].hp)alive[t]++;}
+ for(int i=0;i<NPLAY;i++)if(peers[i].here){int t=unit[i].team;total[t]++;if(unit[i].hp)alive[t]++;}
  if(!total[0]||!total[1]){finishRound(total[0]?0:1,FORFEIT);return;}
  if(!alive[def]){finishRound(atk,ELIMINATION);return;}
  if(!alive[atk]&&match.armed<0){finishRound(def,ELIMINATION);return;}
@@ -186,15 +208,16 @@ void advanceRules(float dt){
   return;
  }
  if(match.armed<0&&(match.carrier<0||!peers[match.carrier].here||!unit[match.carrier].hp)){
-  for(int i=0;i<8;i++)if(peers[i].here&&unit[i].hp&&unit[i].team==atk){match.carrier=i;break;}
+  for(int i=0;i<NPLAY;i++)if(peers[i].here&&unit[i].hp&&unit[i].team==atk){match.carrier=i;break;}
  }
  int use=-1;
- for(int i=0;i<8;i++)if(unit[i].action&&eligible(i)){use=i;break;}
+ for(int i=0;i<NPLAY;i++)if(unit[i].action&&eligible(i)){use=i;break;}
  if(use!=match.working||use<0)match.progress=0;
  match.working=use;
  if(use>=0){
   match.progress+=dt/(match.armed<0?2.5f:4.f);
   if(match.progress>=1){
+   unit[use].kit.earn(300);
    if(match.armed>=0){finishRound(def,DISARMED);return;}
    match.armed=atSite(peers[use].actor.player.p);match.remaining=30;match.carrier=-1;
    match.working=-1;match.progress=0;play(GLINT);
@@ -204,7 +227,7 @@ void advanceRules(float dt){
 bool spectator(){
  watch=-1;
  if(!dead())return false;
- if(roundMode())for(int i=0;i<8;i++)if(peers[i].here&&unit[i].hp&&unit[i].team==unit[me].team){watch=i;break;}
+ if(roundMode())for(int i=0;i<NPLAY;i++)if(peers[i].here&&unit[i].hp&&unit[i].team==unit[me].team){watch=i;break;}
  auto& m=peers[watch>=0?watch:me].actor.player;
  V anchor=m.p+up*2.6f,dir=-front(m.yaw,-.37f);
  float dist=mn(7,ray(anchor,dir,7,false).d-.36f);

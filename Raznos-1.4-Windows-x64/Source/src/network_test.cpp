@@ -25,6 +25,7 @@ int main(int argc,char** argv){
   assert(net::create(0x7f000001u,argc>2&&atoi(argv[2])));
   for(int j=0;j<800&&net::waiting;j++)frameNet();
   assert(net::session&&!net::waiting);
+  if(goal>=4)assert(net::setLimit(goal));
   printf("ROOM %s\n",net::invite);
  }else{
   assert(net::join(argv[1]));
@@ -39,14 +40,16 @@ int main(int argc,char** argv){
   if(!net::session){printf("END %s\n",net::notice);break;}
   if(isHost&&!clicked&&net::count()>=goal){net::startMatch();clicked=true;}
   if(net::playing){
-   started++;
+   started++;if(goal>=4)assert(net::cap()==goal);
    if(!joined){printf("START %d slot %d\n",net::count(),net::me);joined=true;}
    if(isHost){
-    if(started==7){pl.yaw=.59;pl.pitch=.21;weapon=2;net::peers[0].actor.save();tap[1]=true;}
+    if(started==2){pl.yaw=.59;pl.pitch=.21;assert(purchase(RPG));net::peers[0].actor.save();}
+    if(started==26)tap[1]=true;
     if(started==120)printf("LATE %d\n",score);
     if(started==360){printf("WORLD %d %d %d %d %08x\n",score,net::deletedCount,top,net::peers[1].actor.rounds[1],terrainHash());net::lobby();}
    }else if(!late&&net::me==1){
-    if(started==35){held['S']=true;held['D']=true;}
+    if(started==5)net::toSend.order=AUTO+1;
+    if(started==35){assert(weapon==AUTO&&net::unit[1].kit.cash==6000);held['S']=true;held['D']=true;}
     if(started==68){held['S']=held['D']=false;held[1]=true;}
     if(started==103)held[1]=false;
     if(started==119)tap['E']=true;
@@ -66,6 +69,25 @@ int main(int argc,char** argv){
     assert(finalScore>100&&finalScore==applied);
    }
    if(isHost)for(int j=0;j<20;j++)frameNet();
+   if(top==10){
+    if(isHost){net::rule=net::PLANT;net::mapId=1;net::startMatch();}
+    int ok=0;
+    for(int j=0;j<190&&ok<20;j++){
+     frameNet();
+     if(net::playing&&net::gotState&&net::rule==net::PLANT){
+      assert(net::count()==10&&net::humans()==10&&rooftop);
+      int a=0;
+      for(int z=0;z<10;z++){
+       const auto& u=net::unit[z];a+=u.team==0;
+       assert(u.hp==100&&u.kit.items==starter&&u.kit.cash==1000);
+      }
+      assert(a==5);ok++;
+     }
+    }
+    assert(ok>=20);
+    if(isHost){for(int j=0;j<45;j++)frameNet();}else usleep(400000);
+    puts("5v5 PASS");
+   }
    net::stop();puts("PASS");return 0;
   }
  }

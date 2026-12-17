@@ -15,7 +15,7 @@ void leaveCar(int index,bool emergency=false);
 struct Puff{V p,v;float life,maxLife,size,angle,spin;U col;int kind;};
 Puff dust[2200];int dustPtr;
 float shake,kick,aim,swapAnim,flash,hitMark,hint,delay,trainHorn,stun;
-int weapon=1,ammo[3],frags,nearCar;
+int weapon=SIDEARM,ammo[3],frags,nearCar;
 float reload;
 constexpr int mags[]={12,30,1};
 constexpr float reloadSecs[]={1.04,1.43,1.65};

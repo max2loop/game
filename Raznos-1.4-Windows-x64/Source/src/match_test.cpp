@@ -20,11 +20,13 @@ void place(int i,V p,float yaw=0,float pitch=0){
 }
 void verify(){
  for(int level=0;level<2;level++)for(int r=0;r<=3;r++){
-  int n=r==DUO?4:8;
+  int n=r==DUO?4:NPLAY;
   setup(r,level,n);
   for(int i=0;i<n;i++){
    V p=peers[i].actor.player.p;
    assert(unit[i].hp==100&&clearFeet(p));
+   assert(unit[i].kit.items==starter&&peers[i].actor.gun==SIDEARM);
+   assert(unit[i].kit.cash==(r==FREE?8000:1000));
    for(int j=0;j<i;j++)if((p-peers[j].actor.player.p).len()<1.45f){
     printf("Spawn overlap level %d mode %d slots %d/%d\n",level,r,i,j);assert(false);
    }
@@ -32,7 +34,12 @@ void verify(){
   writeState();assert(readState(msg));
   printf("Distinct spawns, map %d rule %d\n",level,r);
  }
- setup(PLANT,1,4);
+ setup(PLANT,1,10);
+ assert(!purchase(AUTO)&&unit[0].kit.cash==1000);
+ tap['2']=true;step(1);assert(weapon==SIDEARM);
+ wheel=-1;step(1);wheel=0;assert(weapon==KNIFE);
+ tap['1']=true;step(1);assert(weapon==SIDEARM);
+ for(int j=4;j<NPLAY;j++)damage(j,101,-1);
  assert(match.carrier==0&&sites()==2);
  place(0,site(0));held['F']=true;step(100);
  assert(match.progress>.34f&&match.armed<0);
@@ -43,11 +50,15 @@ void verify(){
  damage(2,101,1);step(2);assert(match.reason==0);
  place(1,site(1));peers[1].command.heldBits=1<<15;step(405);
  assert(match.reason==DISARMED&&match.wins[1]==1);
+ assert(unit[1].kit.cash==4500&&unit[2].kit.cash==2500&&unit[0].kit.cash==2200);
  step(408);assert(!match.reason&&unit[0].hp==100&&match.attacker==1&&match.wins[1]==1);
+ assert(purchase(AUTO)&&unit[0].kit.cash==200);
+ assert(purchase(AUTO)&&unit[0].kit.cash==200&&!purchase(RPG));
+ peers[0].actor.save();
  place(1,site(0));peers[1].command.heldBits=1<<15;step(260);
  assert(match.armed==0);match.remaining=.03f;step(5);
  assert(match.reason==DETONATED&&match.wins[1]==2);
- step(410);assert(match.attacker==0);match.remaining=.02f;step(4);
+ step(410);assert(match.attacker==0&&unit[0].kit.owns(AUTO)&&weapon==AUTO);match.remaining=.02f;step(4);
  assert(match.finished&&match.reason==TIMEOUT&&match.wins[1]==3);
  step(610);assert(mode==LOBBY_SCREEN&&!playing);
  puts("Plant, cancellation, handoff, spectate, defuse, timer, detonation, role swap and match result passed");
@@ -55,7 +66,19 @@ void verify(){
  assert(sites()==1&&atSite(site(1))<0);
  damage(0,99,1);assert(unit[0].hp==100);damage(2,100,0);damage(3,120,1);step(1);
  assert(match.reason==ELIMINATION&&match.wins[0]==1);
- setup(DM,1,8);
+ setup(DM,1,NPLAY);
+ for(auto& u:unit)u.shield=0;
+ place(0,{-30,DECK,4});place(1,{-30,DECK,-3});
+ tap['4']=true;step(25);tap[1]=true;step(1);
+ assert(weapon==KNIFE&&unit[1].hp==100);
+ place(1,{-30,DECK,1});step(50);tap[1]=true;step(1);assert(unit[1].hp==45);
+ step(50);tap[1]=true;step(1);assert(unit[1].hp==0&&unit[0].kit.cash==1600);
+ step(260);assert(unit[1].kit.cash==1500&&unit[1].kit.items==starter);
+ removePeer(1);admit(1,"NEW");
+ assert(unit[1].kit.cash==1000&&unit[1].kit.items==starter&&unit[1].hp==100);
+ puts("Starter, economy, purchase validation, knife, rewards and round carry passed");
+ setup(DM,1,NPLAY);
+ unit[0].kit.earn(1000);assert(purchase(AUTO));peers[0].actor.save();
  for(auto& u:unit)u.shield=0;
  place(0,{-30,DECK,5},0,-.11f);place(1,{-30,DECK,-5});
  tap[1]=true;step(2);
@@ -64,8 +87,8 @@ void verify(){
  fill(-31,DECK,0,2,4,1,steel);step(15);tap[1]=true;step(2);assert(unit[1].hp==25&&score>=1);
  fill(-31,DECK,0,2,4,1,0);step(15);tap[1]=true;step(2);
  assert(!unit[1].hp&&unit[0].kills==1&&unit[1].losses==1);step(260);
- assert(unit[1].hp==100&&unit[1].shield>0);
- damage(1,100,0);assert(unit[1].hp==100);step(180);
+ assert(unit[1].hp==100&&unit[1].shield>0);damage(0,100,1);step(260);assert(weapon==SIDEARM&&unit[0].kit.items==starter&&unit[0].kit.cash==1100);
+ damage(0,100,1);assert(unit[0].hp==100);step(180);
  unit[0].kills=14;damage(1,100,0);step(1);
  assert(match.finished&&match.winner==0&&match.reason==FRAG_LIMIT);
  puts("Wingman, buddy team, friendly fire, body and head hits, occlusion, respawn and 15 points passed");
