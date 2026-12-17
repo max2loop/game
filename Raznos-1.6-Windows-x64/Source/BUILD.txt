@@ -1,4 +1,4 @@
-Raznos 1.5 | C++17
+Raznos 1.6 | C++17
 The packaged executable is self-contained.
 Build on x86-64 Linux from this directory using GCC 14 and GNU binutils 2.44
 with the i386pep target enabled. No Windows SDK or third-party game libraries

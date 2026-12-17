@@ -23,7 +23,7 @@ struct Input{
  U heldBits,pressed,seq;int scroll,order;float yaw,pitch;
 };
 struct Peer{
- bool here,bot;char name[13];Actor actor;Input command;int cursor;U ack;float age;
+ bool here,bot;int choice;char name[13];Actor actor;Input command;int cursor;U ack;float age;
 };
 Peer peers[NPLAY];
 int me=-1;
@@ -83,8 +83,25 @@ void broadcast(int kind,const Packet& p){
 void roster(){
  if(!playing)assign();
  msg.init();msg.w(rule);msg.w(mapId);msg.w(cap());msg.w(botsOn());
- for(int i=0;i<NPLAY;i++){msg.w(peers[i].here);msg.w(peers[i].bot);msg.w(unit[i].team);msg.writeName(peers[i].name);}
+ for(int i=0;i<NPLAY;i++){msg.w(peers[i].here);msg.w(peers[i].bot);msg.w(peers[i].choice);msg.w(unit[i].team);msg.writeName(peers[i].name);}
  broadcast(ROSTER,msg);
+}
+void changeRule(int next){
+ if(!hosting||playing||next==rule)return;
+ for(auto& p:peers)p.choice=0;
+ rule=next;roomLimit=maxSeats();notice[0]=0;roster();
+}
+bool pickTeam(int i,int pick){
+ if(playing||practice||!roundMode()||U(pick)>2||U(i)>=NPLAY||!peers[i].here||peers[i].bot||(!hosting&&i!=me))return false;
+ if(pick&&reserved(pick,i)>=maxSeats()/2){
+  if(i==me)status("Команда заполнена. Выбери другую команду или авто.");
+  else{msg.init();sendTo(i,TEAM,msg);}
+  return false;
+ }
+ if(i==me)notice[0]=0;
+ if(hosting){peers[i].choice=pick;notice[0]=0;roster();}
+ else{msg.init();msg.w(rule);msg.w(pick);sendTo(0,TEAM,msg);}
+ return true;
 }
 void playerName(int i,const char* s){
  if(*s)copyStr(peers[i].name,s,12);
@@ -108,6 +125,11 @@ void beginRound(){
  if(hosting){msg.init();broadcast(START,msg);}
 }
 void startMatch(){
+ if(hosting&&!practice&&roundMode()&&!botsOn()&&humans()>=2){
+  assign();bool both=false;
+  for(int i=1;i<NPLAY;i++)if(peers[i].here&&unit[i].team!=unit[0].team)both=true;
+  if(!both){status("Нужен соперник. Смените команду или включите ботов.");return;}
+ }
  if(hosting&&!practice&&rule!=FREE&&!botsOn()&&humans()<2){
   status("Без ботов нужно хотя бы два игрока. Пригласи друга или включи ботов.");return;
  }
@@ -420,15 +442,20 @@ bool process(int idx,int kind,int slot,Packet& p){
    char n[13];p.readName(n);admit(i,n);return true;
   }
   if(!idx&&relay&&kind==LEFT){removePeer(i);return true;}
+  if(kind==TEAM&&p.n==2){
+   int modeId=p.r(),pick=p.r();if(modeId==rule)pickTeam(i,pick);return true;
+  }
   if(kind==INPUT&&p.n==14){if(playing&&peers[i].here)readInput(i,p);return true;}
   return false;
  }
- if(kind==ROSTER&&p.n==4+15*NPLAY){
+ if(kind==TEAM&&!p.n){status("Команда заполнена. Выбери другую команду или авто.");return true;}
+ if(kind==ROSTER&&p.n==4+16*NPLAY){
+  notice[0]=0;
   rule=p.r();mapId=p.r();roomLimit=p.r();botChoice=p.r();
   if(rule>DM||mapId>1||roomLimit<2||roomLimit>maxSeats()||botChoice>1)return false;
   for(int j=0;j<NPLAY;j++){
-   peers[j].here=p.r()!=0;peers[j].bot=p.r()!=0;unit[j].team=p.r();
-   if(unit[j].team>1)return false;p.readName(peers[j].name);
+   peers[j].here=p.r()!=0;peers[j].bot=p.r()!=0;peers[j].choice=p.r();unit[j].team=p.r();
+   if(unit[j].team>1||peers[j].choice>2)return false;p.readName(peers[j].name);
   }
   return peers[me].here&&peers[0].here&&p.good();
  }

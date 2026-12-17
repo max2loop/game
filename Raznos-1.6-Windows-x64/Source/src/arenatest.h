@@ -47,6 +47,9 @@ int main(){
  assert(mode==LOBBY_SCREEN&&!Net::playing&&Net::notice[0]);
  press(878,442);assert(Net::botsOn());Net::admit(1,"HARBOUR");
  press(881,339);press(983,386);assert(Net::rule==Net::DUO&&Net::mapId==1);
+ press(1091,492);assert(Net::peers[0].choice==2&&Net::unit[0].team==1);
+ press(567,492);assert(Net::peers[0].choice==1&&Net::unit[0].team==0);
+ press(795,492);assert(!Net::peers[0].choice);
  snap("build/duo.ppm");
  press(885,442);assert(!Net::botsOn()&&Net::unit[0].team!=Net::unit[1].team);
  snap("build/duooff.ppm");press(991,729);
@@ -55,6 +58,7 @@ int main(){
  press(687,322);assert(Net::rule==Net::PLANT&&Net::cap()==10);
  press(604,445);assert(Net::cap()==9);press(721,445);assert(Net::cap()==10);
  for(int i=2;i<10;i++)Net::admit(i,"");
+ press(1100,496);assert(Net::peers[0].choice==2);
  snap("build/lobby10.ppm");
  press(604,445);assert(Net::cap()==10&&Net::notice[0]);Net::cancel();
  press(238,546);assert(mode==PLAY&&!Net::playing);

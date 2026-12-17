@@ -29,10 +29,16 @@ int main(int argc,char** argv){
   Net::poll(.01f);
   if(!session){fprintf(stderr,"Closed host=%d k=%d phase=%d rule=%d notice=%s\n",host,k,phase,oldRule,notice);break;}
   if(host&&phase==0&&humans()==2&&frames>75){
-   lobby();rule=DUO;assert(setBots(false));startMatch();phase=5;frames=0;
+   lobby();changeRule(DUO);assert(setBots(false));assert(pickTeam(0,2));phase=7;
+  }
+  if(!host&&!playing&&rule==DUO&&!botsOn()&&peers[0].choice==2&&!peers[me].choice){
+   assert(!pickTeam(0,1));assert(pickTeam(me,1));
+  }
+  if(host&&phase==7&&peers[1].choice==1){
+   startMatch();phase=5;frames=0;
   }
   if(host&&phase==5&&frames>60){
-   lobby();rule=PLANT;assert(!botsOn());startMatch();phase=6;frames=0;
+   lobby();changeRule(PLANT);assert(!botsOn());startMatch();phase=6;frames=0;
   }
   if(host&&phase==6&&frames>60){
    lobby();rule=DUO;assert(setBots(true));startMatch();phase=1;frames=0;
@@ -61,7 +67,7 @@ int main(int argc,char** argv){
     }
     if(roundMode()&&!botsOn()){
      assert(humans()==2&&count()==2&&unit[0].team!=unit[1].team&&!match.reason);
-     if(rule==DUO)duel=true;else smallPlant=true;
+     if(rule==DUO){assert(unit[0].team==1&&unit[1].team==0);duel=true;}else smallPlant=true;
     }
     if(rule==DUO&&rooftop&&count()==4&&unit[0].team==unit[1].team&&peers[2].bot&&peers[3].bot)wing=true;
     if(rule==PLANT&&match.armed==1){

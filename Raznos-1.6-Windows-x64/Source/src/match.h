@@ -40,13 +40,23 @@ bool setLimit(int n){
 }
 int humans(){int n=0;for(auto& p:peers)if(p.here&&!p.bot)n++;return n;}
 void dropBots(){for(auto& p:peers)if(p.bot)p={};}
-void assign(){
+// A preference reserves a place. Automatic players take the remaining seats first, then bots.
+int reserved(int pick,int except){
  int n=0;
- // Keep human teams stable even if a bot fills a vacated low slot.
- for(int pass=0;pass<2;pass++)for(int i=0;i<NPLAY;i++)if(peers[i].here&&peers[i].bot==bool(pass)){
-  unit[i].team=n%2;n++;
+ for(int i=0;i<NPLAY;i++)if(i!=except&&peers[i].here&&peers[i].choice==pick)n++;
+ return n;
+}
+void assign(){
+ int sizes[2]={};
+ for(int i=0;i<NPLAY;i++)if(peers[i].here&&peers[i].choice){
+  int t=peers[i].choice-1;unit[i].team=t;sizes[t]++;
  }
- if(rule==DUO&&botsOn()&&humans()==2)for(int i=0;i<NPLAY;i++)if(peers[i].here)unit[i].team=peers[i].bot?1:0;
+ bool pair=rule==DUO&&botsOn()&&humans()==2&&!sizes[0]&&!sizes[1];
+ for(int pass=0;pass<2;pass++)for(int i=0;i<NPLAY;i++){
+  auto& p=peers[i];if(!p.here||p.choice||p.bot!=bool(pass))continue;
+  int t=pair?pass:int(sizes[0]>sizes[1]);
+  unit[i].team=t;sizes[t]++;
+ }
 }
 void makeBot(int i){
  peers[i]={};unit[i]={};peers[i].here=peers[i].bot=true;

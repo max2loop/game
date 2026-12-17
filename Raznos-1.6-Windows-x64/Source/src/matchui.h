@@ -47,6 +47,35 @@ void quickUI(){
   shadeText(mapId?"Крыша строящегося небоскрёба":"Улицы города и эстакада",W-72,818,21,snow,0,1);
  }
 }
+void teamPanel(float x){
+ for(int t=0;t<2;t++){
+  float a=x+t*396,b=a+(t?68:0);
+  U color=teamColor[t];int pick=t+1;
+  bool chosen=peers[me].choice==pick,hot=over(b,478,316,39);
+  bool full=reserved(pick,me)>=maxSeats()/2;
+  rect(b,478,316,39,chosen?color:hot?0x405463:0x283943);
+  rect(b,478,5,39,color);
+  text(t?"Бирюзовая":"Оранжевая",b+15,504,18,chosen?ink:color);
+  text(chosen?"Выбрана":full?"Занято":"Выбрать",b+301,503,16,chosen?ink:snow,0,1);
+  if(hot&&click){click=false;if(pickTeam(me,pick))play(CLICK);}
+  int row=0;
+  for(int j=0;j<NPLAY;j++)if(peers[j].here&&unit[j].team==t){
+   float y=525+row++*32;
+   rect(a,y,384,29,j==me?0x354956:0x24343f);rect(a,y,5,29,color);
+   text(peers[j].name,a+15,y+21,17,snow);
+   if(j==me||!j)text(j==me?(j?"Ты":"Ты • Хост"):"Хост",a+370,y+21,16,color,0,1);
+  }
+  for(;row<maxSeats()/2;row++){
+   float y=525+row*32;rect(a,y,384,29,0x1b2a34);
+   text("Свободно",a+15,y+21,16,faded);
+  }
+ }
+ if(small("Авто",x+325,478,130,!peers[me].choice,39))pickTeam(me,0);
+ if(rule==DUO){
+  text("Выбери один цвет с другом, чтобы играть вместе.",x,628,18,snow);
+  text(botsOn()?"Свободные места займут боты.":"Без ботов в каждой команде нужен хотя бы один игрок.",x,661,17,faded);
+ }
+}
 void lobbyUI(){
  if(practice){preview();quickUI();return;}
  float x=(W-780)*.5f;top(x,"КОМНАТА");
@@ -58,7 +87,7 @@ void lobbyUI(){
  for(int k=0;k<4;k++){
   if(small(title(k),x+off,304,w[k],rule==k,50)&&hosting){
    if(k==DUO&&count()>4)status("Для этого режима в комнате должно быть до 4 игроков.");
-   else{notice[0]=0;if(k!=rule){rule=k;roomLimit=maxSeats();}roster();}
+   else{notice[0]=0;changeRule(k);}
   }
   off+=w[k]+9;
  }
@@ -76,6 +105,7 @@ void lobbyUI(){
  botSwitch(x+364,425,185);
  text(roundMode()&&botsOn()?(rule==DUO?"2 на 2":"5 на 5"):"Игроки",x+648,454,18,faded,0,1);
  text(num(count()),x+704,455,20,orange,0,1);text("/",x+715,455,18);text(num(cap()),x+773,455,20,snow,0,1);
+ if(roundMode())teamPanel(x);else{
  int row=0;
  for(int pass=0;pass<2;pass++)for(int j=0;j<NPLAY&&row<cap();j++)if(peers[j].here==(pass==0)){
   float xx=x+396*(row%2),yy=481+40*(row/2);row++;
@@ -87,18 +117,13 @@ void lobbyUI(){
    if(!j||j==me)text(j==me?(j?"Ты":"Ты • Хост"):"Хост",xx+364,yy+23,16,jersey(j),0,1);
   }else text("Свободно",xx+20,yy+24,17,0x8c9fa7);
  }
- if(rule==PLANT&&cap()<=6){
-  text(botsOn()?"Боты дополнят команды до 5 на 5.":"Игроки разделятся на две команды. Вдвоём можно сыграть 1 на 1.",x,641,18,faded);
- }
- if(rule==DUO){
-  text(botsOn()?"Вдвоём вы играете в одной команде против двух ботов.":"Вдвоём вы играете друг против друга. Вчетвером — 2 на 2.",x,603,18,snow);
-  text("В этом режиме доступна только точка A.",x,639,17,faded);
  }
  if(button(hosting?"Закрыть комнату":"Выйти",x,697,315,2)){cancel();return;}
  if(hosting){
   if(button("Начать игру",x+393,697,382,1)||tap[13])startMatch();
  }else text("Ждём старта от создателя",x+778,739,21,orange,0,1);
- const char* info=rule==FREE?"Лимит включает создателя. По коду можно войти и после старта.":
+ const char* info=roundMode()?"Оранжевые начинают в атаке. После раунда команды меняются сторонами.":
+  rule==FREE?"Лимит включает создателя. По коду можно войти и после старта.":
   !botsOn()?"Только игроки. Для старта нужны хотя бы два человека, включая создателя.":
   rule==DM?"Боты займут свободные места. Друзья могут заменить их по ходу матча.":
   "Лимит включает создателя. Свободные места в командах займут боты.";

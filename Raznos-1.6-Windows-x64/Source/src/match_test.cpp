@@ -18,6 +18,23 @@ void place(int i,V p,float yaw=0,float pitch=0){
  a.player={p,{},yaw,pitch,0,true};a.change=0;a.firing=0;
  if(!i)a.use();
 }
+void verifyTeams(){
+ localLobby();practice=false;changeRule(DUO);
+ admit(3,"ALLY");assert(setBots(false));
+ assert(pickTeam(0,2)&&pickTeam(3,2));startMatch();assert(!playing);
+ admit(6,"OTHER");assert(!pickTeam(6,2)&&unit[6].team==0);
+ assert(setBots(true));startMatch();
+ assert(count()==4&&unit[0].team==1&&unit[3].team==1&&unit[6].team==0&&unit[1].team==0);
+ assert(!pickTeam(0,1));finishRound(1,ELIMINATION);step(410);
+ assert(match.attacker==1&&unit[0].team==1&&unit[3].team==1);
+ lobby();assert(peers[3].choice==2);removePeer(3);assert(pickTeam(6,2));
+ changeRule(PLANT);assert(!peers[0].choice&&!peers[6].choice);
+ for(int i=1;i<=4;i++)admit(i,"PLAYER");
+ for(int i=0;i<5;i++)assert(pickTeam(i,1));
+ assert(!pickTeam(6,1));assert(pickTeam(0,0)&&pickTeam(6,1));
+ startMatch();assert(count()==10&&unit[0].team==1);
+ puts("Team choice, capacity, bots, switching sides and lobby reset passed");
+}
 void verifyBots(){
  for(int r=PLANT;r<=DM;r++){
   localLobby();rule=r;
@@ -157,7 +174,7 @@ void playBots(){
 }
 int main(int argc,char** argv){
  setbuf(stdout,nullptr);
- if(argc==1){verifyBots();verify();}
+ if(argc==1){verifyTeams();verifyBots();verify();}
  playBots();
  stop();
 }
