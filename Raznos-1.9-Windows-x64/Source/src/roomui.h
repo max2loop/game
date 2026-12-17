@@ -29,6 +29,9 @@ void clipboard(char* s){
  }
  s[n]=0;
 }
+#elif defined(MOBILE)
+bool copyCode(){char s[20];groups(invite,s);mobileCopy(s);return true;}
+void clipboard(char* s){mobilePaste(s);}
 #else
 char testClip[20];
 bool copyCode(){groups(invite,testClip);return true;}
@@ -82,7 +85,11 @@ bool small(const char* label,float x,float y,float w,bool active=false,float h=4
 }
 void edit(int which,const char* value,const char* ph,float x,float y,float w){
  bool on=field==which;bool hot=over(x,y,w,61);
- if(hot&&click){click=false;field=which;on=true;}
+ if(hot&&click){click=false;field=which;on=true;
+#ifdef MOBILE
+  mobileEdit(which,value);
+#endif
+ }
  rect(x,y,w,61,hot||on?0x243542:0x1d2b37);
  rect(x,y+59,w,2,on?orange:0x52636c);
  float size=which==2?23:21;
@@ -92,7 +99,7 @@ void edit(int which,const char* value,const char* ph,float x,float y,float w){
 void top(float x,const char* title){
  rect(0,0,W,H,0x0b1621,.66);rect(x-56,67,892,766,0x101b23,.985);
  badge(x,121,26);text(title,x+45,150,51,snow,1);
- text("РАЗНОС   /   1.8",x+780,140,15,faded,0,1,1.8f);
+ text("РАЗНОС   /   1.9",x+780,140,15,faded,0,1,1.8f);
  rect(x,180,780,2,0x334450);
 }
 void roomsUI(){
@@ -115,7 +122,7 @@ void roomsUI(){
   char adr[16];ipText(addresses[localChoice],adr);
   rect(x,457,480,59,0x21313b);text(adr,x+19,495,23);
   if(small("Сменить сеть",x+496,457,284,false,59)){localChoice=(localChoice+1)%addressCount;notice[0]=0;}
-  text(addresses[localChoice]==0x7f000001?"Этот адрес работает только на этом ПК.":"Для друзей в общей сети Wi-Fi или Ethernet.",x,570,21);
+  text(addresses[localChoice]==0x7f000001?"Этот адрес работает только на этом устройстве.":"Для друзей в общей сети Wi-Fi или Ethernet.",x,570,21);
   text("Создай комнату и отправь другу код приглашения.",x,607,19,faded);
  }else if(page==1){
   text("IPv4 СЕРВЕРА",x,441,15,faded,0,0,1.8);
@@ -133,7 +140,7 @@ void roomsUI(){
   if(decode(typedCode,endpoint,k,via)){
    char adr[16];ipText(endpoint,adr);
    text(via?"Сервер":"Прямое соединение",x,570,20);text(adr,x+776,570,21,0x56eada,0,1);
-  }else text("Введи 16 знаков или вставь код через Ctrl + V.",x,570,20);
+  }else text("Введи 16 знаков или нажми «Вставить».",x,570,20);
   text("Используй приглашения только от знакомых.",x,607,19,faded);
  }
  if(notice[0])text(notice,x,659,18,0xffb05b);

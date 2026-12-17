@@ -23,7 +23,14 @@ U prog(const char* v,const char* f){
  U p=glCreateProgram();int status;
  for(int k=0;k<2;k++){
   U s=glCreateShader(k?0x8B30:0x8B31);
-  const char* text=k?f:v;glShaderSource(s,1,&text,0);glCompileShader(s);glGetShaderiv(s,0x8B81,&status);
+  const char* text=k?f:v;
+#ifdef MOBILE
+  const char* parts[]={"#version 300 es\nprecision highp float;\nprecision highp int;\nprecision highp sampler2DShadow;\n",strchr(text,'\n')+1};
+  glShaderSource(s,2,parts,0);
+#else
+  glShaderSource(s,1,&text,0);
+#endif
+  glCompileShader(s);glGetShaderiv(s,0x8B81,&status);
   if(!status){glGetShaderInfoLog(s,4095,0,logbuf);fatal(logbuf);}
   glAttachShader(p,s);
  }

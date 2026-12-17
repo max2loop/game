@@ -3,6 +3,10 @@ from pathlib import Path
 bin='build/network_test'
 relay_script=(Path('Server') if Path('Server/relay.py').is_file() else Path('../Server'))/'relay.py'
 sp.run(['g++','-std=c++17','-O2','-Ibuild','-Wno-narrowing','-fno-math-errno','src/network_test.cpp','-o',bin,'-l:libGL.so.1'],check=True)
+mobile=bin
+if '--mobile' in sys.argv:
+ mobile='build/mobile_test'
+ sp.run(['g++','-std=c++17','-O2','-Ibuild','-Wno-narrowing','-fno-math-errno','android/peer.cpp','-o',mobile,'-l:libGLESv2.so.2'],check=True)
 def run(relay,number):
  children=[]
  def launch(*args):
@@ -13,16 +17,16 @@ def run(relay,number):
   if relay:
    server=launch(sys.executable,relay_script,'--bind','127.0.0.1')
    assert server.stdout.readline().startswith('Raznos')
-  host=launch(bin,'host',str(int(relay)),str(number))
+  host=launch(mobile if relay else bin,'host',str(int(relay)),str(number))
   first=host.stdout.readline()
   assert first.startswith('ROOM'),first
   code=first.split()[1]
-  guests=[launch(bin,code) for _ in range(number-1)]
+  guests=[launch(bin if relay else mobile,code) for _ in range(number-1)]
   assert host.stdout.readline().startswith('START')
   assert host.stdout.readline().startswith('LATE')
-  if number==2:guests.append(launch(bin,code,'late'))
+  if number==2:guests.append(launch(bin if relay else mobile,code,'late'))
   else:
-   full=launch(bin,code,'late')
+   full=launch(bin if relay else mobile,code,'late')
    assert full.communicate(timeout=5)[0].startswith('REJECT')
   out=host.communicate(timeout=15)[0];print('relay' if relay else 'direct',out,flush=True)
   assert host.returncode==0 and 'PASS' in out

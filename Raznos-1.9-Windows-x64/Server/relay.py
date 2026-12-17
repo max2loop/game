@@ -1,4 +1,4 @@
-"""Private Raznos 1.8 room relay. No external packages or persistent storage."""
+"""Private Raznos 1.9 room relay. No external packages or persistent storage."""
 import argparse
 import asyncio
 import struct
@@ -108,7 +108,7 @@ async def connection(reader, writer):
 
 async def serve(address):
     server=await asyncio.start_server(connection,address,38642,limit=32768)
-    print('Raznos 1.8 | TCP 38642 | Ctrl+C to stop',flush=True)
+    print('Raznos 1.9 | TCP 38642 | Ctrl+C to stop',flush=True)
     async with server:
         await server.serve_forever()
 

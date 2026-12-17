@@ -139,7 +139,12 @@ void main(){
 }
 )";
 U vp1,vp2,dp1,dp2,sky,shadowTex,shadowFbo,boxVao,boxBuf;
+#ifdef MOBILE
+extern "C" void glDrawBuffers(int,const U*);
+constexpr int RES=1024;
+#else
 constexpr int RES=2048;
+#endif
 void startRender(){
  sun=xyz(-.62f,.86f,.45f).unit();
  sky=prog(skyVS,skyFS);vp1=prog(voxelVS,solidFS);vp2=prog(boxVS,solidFS);
@@ -165,7 +170,12 @@ void startRender(){
  glTexImage2D(TEX,0,0x81A6,RES,RES,0,0x1902,0x1405,nullptr);
  texParam(0x2801,0x2601);texParam(0x2800,0x2601);texParam(0x2802,0x812F);texParam(0x2803,0x812F);texParam(0x884C,0x884E);texParam(0x884D,0x0203);
  glGenFramebuffers(1,&shadowFbo);glBindFramebuffer(FBO,shadowFbo);glFramebufferTexture2D(FBO,0x8D00,TEX,shadowTex,0);
- glDrawBuffer(0);glReadBuffer(0);
+#ifdef MOBILE
+ U none=0;glDrawBuffers(1,&none);
+#else
+ glDrawBuffer(0);
+#endif
+ glReadBuffer(0);
  if(glCheckFramebufferStatus(FBO)!=0x8CD5)fatal("Shadow buffer unavailable");
  glBindFramebuffer(FBO,0);glBlendFunc(0x0302,0x0303);
 }

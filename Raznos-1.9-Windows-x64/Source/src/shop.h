@@ -44,7 +44,12 @@ void balance(){
  }
  rect(37,y,214,44,ink,.88,4);
  rect(50,y+9,27,26,orange,1,2);
- text("B",64,y+28,17,ink,0,.5f);text("Магазин",87,y+28,16);
+#ifdef MOBILE
+ text("+",64,y+28,20,ink,0,.5f);
+#else
+ text("B",64,y+28,17,ink,0,.5f);
+#endif
+ text("Магазин",87,y+28,16);
  text(num(local().cash),236,y+29,19,mint,0,1);
 }
 void icon(int id,float x,float y){
@@ -91,7 +96,11 @@ void overlay(){
   rect(x,166,404,76,ink,.95,4);
   rect(x,238,404*cut(kit.buy/5),4,orange);
   text("ЗАКУПКА",x+17,198,25,orange,1);
+#ifdef MOBILE
+  text("Открыть магазин",x+17,226,17,snow);
+#else
   text("B    Магазин",x+17,226,17,snow);
+#endif
   text("Старт через",x+319,211,18,faded,0,1);
   text(num(1+int(kit.buy-.0001f)),x+363,221,50,snow,1,.5f);
  }
@@ -111,7 +120,7 @@ void draw(){
  if(Net::small("Закрыть",x+719,77,133,false,55)){toggle(false);return;}
  rect(x,153,852,4,0x324652);rect(x,153,852*cut(local().buy/5),4,orange);
  text("ОРУЖИЕ",x,188,16,muted,0,0,2);
- text("Нажми на карточку или клавишу 1 — 8",x+852,188,17,faded,0,1);
+ text("Выбери карточку или номер 1 — 8",x+852,188,17,faded,0,1);
  const char* names[]={"Пистолет","Автомат","РПГ","Нож"};
  const char* desc[]={"12 патронов","30 патронов","1 заряд","Ближний бой"};
  for(int i=0;i<4;i++){
@@ -150,6 +159,8 @@ void draw(){
   if((hot&&click)||pressed==i){click=false;if(!own)choose(i);}
  }
  text(denied>0?"Недостаточно кредитов":"До старта нельзя двигаться и стрелять.",x,820,18,denied>0?orange:faded);
+#ifndef MOBILE
  text("B  /  Esc    Закрыть",x+852,820,17,orange,0,1);
+#endif
 }
 }
