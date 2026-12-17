@@ -1,0 +1,18 @@
+Raznos 1.2 | C++17
+The packaged executable is self-contained.
+Build on x86-64 Linux from this directory using GCC 14 and GNU binutils 2.44
+with the i386pep target enabled. No Windows SDK or third-party game libraries
+are used. Pre-rendered glyph data from the Open Font License fonts Inter and
+Oswald is in build/. Keep the two files in that folder.
+Run python3 src/build.py to create out/Raznos.exe.
+Optional Linux regression checks with Mesa, EGL, libGL and ImageMagick
+  bash logic.sh
+  bash test.sh -DFINAL
+  bash build/checkui.sh
+  python3 src/abitest.py
+  python3 src/network_test.py --full
+abitest.py links the Windows game object to a test fixture with OS doubles.
+network_test.py launches separate Linux game processes on loopback and
+tests direct and relayed rooms. It uses ../Server/relay.py and TCP 38642.
+Run these checks sequentially. Test the final executable on Windows for
+platform-specific behavior.
