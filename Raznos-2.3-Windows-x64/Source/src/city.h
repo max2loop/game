@@ -8,7 +8,7 @@ Car cars[48];int carN,driving=-1;
 struct Person{
  V p;float yaw,panic,stride;int route;U color;
  bool down;float fall,fallYaw,fallStartYaw,fallVelocity;
- int hp=100,wound=0;float pain=0;
+ int hp=100,wound=0;float pain=0,burn=0,burnTick=0;
 };
 Person people[65];int peopleN;
 struct Prop{V p;int type;float yaw;};Prop props[420];int propN;

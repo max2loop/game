@@ -16,6 +16,13 @@ void fresh(){
  carN=peopleN=0;pl.p={0,1,7};pl.yaw=pl.pitch=0;swapAnim=0;
 }
 void updateTests(){
+ fresh();pl.p.x=12;peopleN=1;people[0]={{0,1,1},PI,0,0,2,white};
+ grenades[0]={{0,1.18f,0},{},FIRE,-1,6,0,true};
+ advance(5);assert(people[0].burn>0&&people[0].hp==91&&people[0].p.z>1);
+ advance(410);assert(!people[0].burn&&!people[0].down&&people[0].p.z>6);
+ fresh();peopleN=1;people[0]={{0,1,4},PI,0,0,2,white};
+ explode({0,2,0},5.7f,-1,true);assert(people[0].hp<100&&!people[0].down);
+ puts("Fire, flight, extinguishing and grenade falloff passed");
  fresh();float h=playerEye().y;held[17]=true;advance(32);
  assert(pl.crouch==1&&h-playerEye().y>1.5f&&heightNow()<2);
  fill(-3,3,-2,6,1,7,steel);held['W']=held[16]=true;advance(105);

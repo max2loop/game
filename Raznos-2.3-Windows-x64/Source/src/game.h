@@ -186,6 +186,12 @@ void traffic(float dt,bool active){
  for(int i=0;i<peopleN;i++){
   auto& a=people[i];
   if(a.down){updateDown(a,dt);continue;}
+  if(a.burn>0){
+   a.burn=mx(0,a.burn-dt);a.burnTick-=dt;
+   if(a.burnTick<=0){a.burnTick+=.32f;a.hp-=9;
+    if(a.hp<=0){a.burn=0;knockDown(i,front(a.yaw));continue;}
+   }
+  }
   for(int j=0;j<carN;j++)if((a.p-cars[j].p).len2()<34&&a.panic<.1){
    V d=a.p-cars[j].p;a.yaw=atan2(d.x,-d.z);a.panic=1.1;
   }

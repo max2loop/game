@@ -38,6 +38,13 @@ void tickGrenades(float dt){
   if(g.active){
    if(g.type==FIRE&&(g.pulse-=dt)<=0){
     g.pulse=.32f;
+    for(int j=0;j<peopleN;j++){
+     auto& a=people[j];if(a.down||!inFire(g.p,a.p))continue;
+     V d=flat(a.p-g.p);
+     if(a.burn<=0){cryAt(a.p);a.burnTick=0;}
+     if(d.len2()>.01f)a.yaw=atan2(d.x,-d.z);
+     a.burn=2.3f;a.panic=4;
+    }
     if(Net::playing)Net::areaEffect(g.p,g.owner,true);
     else if(inFire(g.p,pl.p))soloDamage(9);
    }
@@ -52,7 +59,7 @@ void tickGrenades(float dt){
   }else g.p+=g.v*dt;
   if(g.p.y<0||(rooftop&&g.p.y<DECK-3)){g.life=0;continue;}
   if(g.life>0)continue;
-  if(g.type==FRAG){explode(g.p,5.7f,g.owner);continue;}
+  if(g.type==FRAG){explode(g.p,5.7f,g.owner,true);continue;}
   if(g.type==FLASHBANG){
    if(Net::playing)Net::areaEffect(g.p,g.owner,false);
    else soloKit.blind=mx(soloKit.blind,exposure(g.p,playerEye(),look()));

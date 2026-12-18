@@ -333,7 +333,7 @@ void writeState(){
   const auto& c=cars[i];putV(p,c.p);putA(p,c.yaw);putA(p,c.roll);putF(p,c.speed);putF(p,c.hp);p.w(c.parked);
  }
  p.w(peopleN);for(int i=0;i<peopleN;i++){
-  const auto& a=people[i];putV(p,a.p);putA(p,a.yaw);putA(p,a.stride);p.w(a.panic>0);p.w(a.down);p.w(a.wound);putF(p,a.pain);
+  const auto& a=people[i];putV(p,a.p);putA(p,a.yaw);putA(p,a.stride);p.w(a.burn>0?2+int(a.burn*100):int(a.panic>0));p.w(a.down);p.w(a.wound);putF(p,a.pain);
   if(a.down){unitF(p,a.fall);putA(p,a.fallYaw);putA(p,a.fallStartYaw);}
  }
  for(auto& g:grenades){
@@ -366,7 +366,7 @@ bool readState(Packet& p){
  }
  if(p.r()!=peopleN)return false;
  for(int i=0;i<peopleN;i++){
-  auto& a=people[i];a.p=getV(p);a.yaw=getA(p);a.stride=getA(p);a.panic=p.r();a.down=p.r()!=0;a.wound=p.r();a.pain=getF(p);if(a.wound>5||a.pain<0||a.pain>5)return false;
+  auto& a=people[i];a.p=getV(p);a.yaw=getA(p);a.stride=getA(p);int state=p.r();a.panic=state>0;if(state>1&&!a.burn)cryAt(a.p);a.burn=state>1?(state-1)*.01f:0;a.down=p.r()!=0;a.wound=p.r();a.pain=getF(p);if(a.wound>5||a.pain<0||a.pain>5)return false;
   if(a.down){a.fall=unitF(p);a.fallYaw=getA(p);a.fallStartYaw=getA(p);
    if(!fallen[i].started)fallen[i].start(a.p,a.yaw,front(a.fallYaw));
   }else fallen[i].started=false;

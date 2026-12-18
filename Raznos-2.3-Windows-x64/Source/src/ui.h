@@ -119,7 +119,7 @@ void menu(){
  if(button("Настройки",x,689,364)){backTo=MENU;mode=SETTINGS;}
  if(button("Выход",x,746,364))quit=true;
  rect(x+1,839,20,3,orange);text("СЕВЕРНЫЙ РАЙОН",x+37,846,15,snow,0,0,2);
- text("ДЕПО   /   2.2",W-60,846,16,snow,0,1,2);
+ text("ДЕПО   /   2.3",W-60,846,16,snow,0,1,2);
 }
 void pauseMenu(){
  rect(0,0,W,H,0x08111c,.68);float x=W*.5f-209;

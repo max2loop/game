@@ -184,7 +184,8 @@ void soloDamage(int value){
  soloHP=soloHP<=value?0:soloHP-value;soloFlash=.42f;
  if(!soloHP)soloSpawn=2.5f;
 }
-void explode(V p,float radius,int owner=-1){
+void cryAt(V p){play(CRY,cut(11/mx(1,(p-pl.p).len()),0,.85f));}
+void explode(V p,float radius,int owner=-1,bool frag=false){
  if(Net::playing&&Net::hosting)Net::blastDamage(p,radius,owner);
  else if(!Net::playing&&mode==PLAY)soloDamage(int(139*cut(1-(pl.p+up*2-p).len()/(radius*1.52f))));
  if(Net::playing&&Net::hosting)Net::effect(3,p,uni(radius));
@@ -194,7 +195,11 @@ void explode(V p,float radius,int owner=-1){
  for(int i=0;i<peopleN;i++)if(!people[i].down){
   V offset=people[i].p+up*2-p;
   float length=offset.len();
-  if(length<radius&&ray(p,offset.unit(),length,false).i<0)knockDown(i,offset);
+  if(length<radius&&ray(p,offset.unit(),length,false).i<0){
+   auto& a=people[i];
+   if(!frag||(a.hp-=int(155*(1-length/radius))+1)<=0)knockDown(i,offset);
+   else{a.pain=a.panic=4;a.wound=0;a.yaw=atan2(offset.x,-offset.z);}
+  }
  }
  alert(p,67);
  for(int i=0;i<carN;i++){

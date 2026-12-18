@@ -2,7 +2,7 @@
 #include "base.h"
 struct Voice{int type;float age,gain,low;};
 Voice sounds[36];int sndIndex;
-enum Sound{SHOT,RIFLE,ROCKET,BOOM,CHIP,FALL,LOAD,CLICK,STEP,HORN,GLINT,DOOR,SWISH};
+enum Sound{SHOT,RIFLE,ROCKET,BOOM,CHIP,FALL,LOAD,CLICK,STEP,HORN,GLINT,DOOR,SWISH,CRY};
 void play(int type,float gain=1){
  if(volume>0)sounds[sndIndex++%36]={type,.00001f,gain,0};
 }
@@ -28,6 +28,9 @@ void mixSound(short* buf,int count){
     case HORN:end=1.84f;w=(sn(t*1280)+sn(t*1697))*.12f*cut(t*8);break;
     case GLINT:end=.7f;w=.22f*(sn(t*4860)+sn(t*7280));break;
     case SWISH:end=.26f;w=.88f*v.low*sn(t*12)+.06f*sn(t*(3000-2750*t));break;
+    case CRY:{
+     end=1.18f;float phase=TAU*(t*(324+152*t-121*t*t)+.18f*sn(t*39)+.024f*noise);
+     w=cut(t*22)*(.17f*sn(phase)+.28f*sn(2*phase)+.15f*sn(3*phase)+.07f*sn(5*phase)+.12f*v.low);break;}
     case DOOR:end=.32f;w=sn(t*349)*.41f+v.low*.44f;break;
    }
    q+=w*v.gain*sq(1-t/end);if(t>=end)v.age=0;

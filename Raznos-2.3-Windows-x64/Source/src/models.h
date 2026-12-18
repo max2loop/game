@@ -91,6 +91,15 @@ Pose pose(const Person& a){
 void npc(const Person& a){
  if(a.down){fallen[&a-people].draw(a.color,false);return;}
  Pose r=pose(a);
+ if(a.burn>0){
+  float fade=cut(a.burn*3);
+  for(int j=0;j<14;j++){
+   float t=gameTime*3.1f+j*.613f;t-=fl(t);
+   float ang=j*2.39f;
+   V q=a.p+up*(.75f+2.5f*t)+side(ang)*(.58f-.25f*t)-front(a.yaw)*t*.91f;
+   cube(q,xyz(.32f,.68f,.32f)*((1-t*.76f)*fade),j%3?0xff651a:0xffda49,1);
+  }
+ }
  U hair=(a.color%3)?0x453531:0xd9a044,skin=0xe6a16c;
  box(r.torso,{0,2.02,0},{1.02,1.36,.63},a.color);
  box(r.head,{},{.88,.94,.85},skin);
