@@ -19,6 +19,8 @@ f.write('''#include <cstring>
 using U=unsigned;using B=unsigned char;using I64=long long;using P=void*;
 #define API extern "C" __attribute__((ms_abi))
 API void start();
+API void _ZN4Bind4loadEv();
+extern "C" B _ZN4Bind5savedE[];
 API double test_sin(double a){return sin(a);}
 API double test_cos(double a){return cos(a);}
 API double test_tan(double a){return tan(a);}
@@ -88,6 +90,15 @@ f.write('API P test_wglGetProcAddress(const char* name){\n')
 for t,n,ps in funcs:f.write(f' if(!strcmp(name,"gl{n}"))return (P)test_gl{n};\n')
 f.write('return nullptr;}\n')
 f.write('''
+static B config[24];static bool wrote;
+API int test_RegGetValueW(P,P,P,U,U*,P data,U* size){
+ if(!wrote)return 2;
+ assert(*size==24);memcpy(data,config,24);return 0;
+}
+API int test_RegSetKeyValueW(P,P,P,U type,P data,U size){
+ assert(type==3&&size==24);memcpy(config,data,size);wrote=true;
+ assert(config[0]=='S'&&config[1]=='W'&&config[15]=='T');return 0;
+}
 API int test_SwapBuffers(P){
  static B pixels[sw*sh*3];
  glReadPixels(0,0,sw,sh,0x1907,0x1401,pixels);
@@ -113,7 +124,16 @@ API int test_SwapBuffers(P){
  case 9:callback(0,256,'R',0);callback(0,257,'R',0);click(987,741);break;
  case 10:click(1055,226);break;
  case 11:click(1003,732);break;
- case 12:callback(0,16,0,0);break;
+ case 12:callback(0,256,27,0);callback(0,257,27,0);break;
+ case 22:click(780,490);break;
+ case 23:click(431,170);break;
+ case 24:callback(0,256,'S',0);callback(0,257,'S',0);break;
+ case 25:click(950,309);break;
+ case 26:callback(0,256,'T',0);callback(0,257,'T',0);break;
+ case 27:click(1160,810);break;
+ case 28:assert(wrote);
+ memset(_ZN4Bind5savedE,0,24);_ZN4Bind4loadEv();
+ assert(!memcmp(config,_ZN4Bind5savedE,24));callback(0,16,0,0);break;
  }
  return 1;
 }

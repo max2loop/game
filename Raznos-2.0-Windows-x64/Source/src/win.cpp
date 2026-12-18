@@ -66,20 +66,19 @@ void fullscreen(){
  Rect r=full?Rect{0,0,GetSystemMetrics(0),GetSystemMetrics(1)}:prevRect;
  SetWindowPos(hwnd,0,r.x,r.y,r.r-r.x,r.b-r.y,0x24);
 }
-void key(int k,bool state){
- if(k<0||k>=256)return;
- if(state&&!held[k])tap[k]=true;
- held[k]=state;
-}
+void key(int k,bool state){Bind::input(k,state);}
 I64 windowProc(P wnd,U msg,Size w,I64 l){
  switch(msg){
  case 0x10:case 2:quit=true;return 0;
  case 7:focused=true;break;
- case 8:focused=false;pauseGame();memset(held,0,sizeof(held));memset(tap,0,sizeof(tap));break;
+ case 8:memset(Bind::down,0,256);focused=false;pauseGame();memset(held,0,sizeof(held));memset(tap,0,sizeof(tap));break;
+ case 0x104:case 0x105:if(w==121){key(121,msg==0x104);return 0;}break;
  case 0x100:if(!((l>>30)&1)||w==8)Net::typing((int)w);key((int)w,true);return 0;
  case 0x101:key((int)w,false);return 0;
  case 0x201:case 0x202:key(1,msg==0x201);return 0;
  case 0x204:case 0x205:key(2,msg==0x204);return 0;
+ case 0x207:case 0x208:key(4,msg==0x207);return 0;
+ case 0x20b:case 0x20c:key((w>>16)==1?5:6,msg==0x20b);return 1;
  case 0x20a:wheel=(short)(w>>16);return 0;
  case 0x14:return 1;
  }
@@ -131,7 +130,7 @@ void audioUpdate(){
  }
 }
 extern "C" void start(){
- window();startRender();initUI();reset(false);audioInit();
+ Bind::load();window();startRender();initUI();reset(false);audioInit();
  I64 freq,t,prev;QueryPerformanceFrequency(&freq);QueryPerformanceCounter(&prev);float timer=0;int ct=0;
  while(!quit){
   Msg msg;

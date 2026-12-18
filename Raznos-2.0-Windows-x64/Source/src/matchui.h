@@ -38,7 +38,7 @@ void quickUI(){
  botSwitch(x,663,187);
  text(rule!=FREE&&!botsOn()?(roundMode()?"Тренируй установку и обезвреживание.":"Изучай карту в одиночку."):description(rule),x,640,19);
  if(rule==FREE)text("Без соперников",x,691,17,faded);
- else text(!botsOn()?"Без соперников":roundMode()?"F    Действие на точке":"Возрождение через 2,5 с",x+495,691,17,faded,0,1);
+ else text(!botsOn()?"Без соперников":roundMode()?prompt('F',"Действие на точке"):"Возрождение через 2,5 с",x+495,691,17,faded,0,1);
  if(button("Назад",x,736,183,2)){cancel();return;}
  if(button("Начать игру",x+199,736,289,1)||tap[13])startMatch();
  if(W>1110){
@@ -209,7 +209,7 @@ void matchHUD(){
    if(soloTraining()&&m.armed>=0)task=m.waitRelease?"Отпусти F, чтобы перейти к обезвреживанию":"Тренировка • Обезвредь бомбу";
    if(!m.reason&&!dead())hintBox(task,123);
    if(!m.reason&&eligible(me)){
-    hintBox(m.armed<0?"Удерживай F    Установить бомбу":"Удерживай F    Обезвредить бомбу",572);
+    hintBox(prompt('F',m.armed<0?"Удерживай для установки":"Удерживай для обезвреживания"),572);
     rect(c-144,596,288,6,ink);rect(c-144,596,288*(m.working==me?m.progress:0),6,orange);
    }
   }else{

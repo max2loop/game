@@ -30,7 +30,9 @@ struct Failure {};
 void fatal(const char* reason){__android_log_print(6,"Raznos","%s",reason);throw Failure{};}
 #define ENTRY(ret,name) extern "C" JNIEXPORT ret JNICALL Java_game_raznos_city_Main_##name
 static bool started,ready;
-ENTRY(jboolean,init)(JNIEnv*,jobject){
+ENTRY(jboolean,init)(JNIEnv* e,jobject,jstring root){
+ auto path=e->GetStringUTFChars(root,nullptr);
+ Touch::load(path);e->ReleaseStringUTFChars(root,path);
  ready=false;
  try{
   memset(chunks,0,sizeof(chunks));memset(dirty,1,sizeof(dirty));

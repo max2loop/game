@@ -13,7 +13,7 @@ import javax.microedition.khronos.egl.EGLConfig;
 
 public class Main extends Activity implements GLSurfaceView.Renderer {
     static { System.loadLibrary("raznos"); }
-    private native boolean init();
+    private native boolean init(String root);
     private native void resize(int w,int h);
     private native void touch(int action,int id,float x,float y);
     private native void back();
@@ -80,7 +80,7 @@ public class Main extends Activity implements GLSurfaceView.Renderer {
         }catch(RuntimeException ignored){output=null;}
     }
     public void onSurfaceCreated(GL10 gl,EGLConfig config){
-        if(!init()){
+        if(!init(getFilesDir().getAbsolutePath())){
             done=true;
             runOnUiThread(()->{Toast.makeText(this,"Ошибка запуска OpenGL ES 3.0",Toast.LENGTH_LONG).show();finish();});
         }

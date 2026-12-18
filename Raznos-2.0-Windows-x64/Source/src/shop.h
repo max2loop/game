@@ -38,7 +38,15 @@ void balance(){
   for(int j=4;j<8;j++)if(local().owns(j)){
    float top=y+44+row++*36;
    rect(37,top,214,32,ink,.92,3);rect(41,top+3,28,26,grenadeColor[j-4]);
-   text(num(j+1),55,top+22,17,ink,0,.5);text(grenadeName[j-4],80,top+22,17,snow);
+    
+#ifdef MOBILE
+   text(num(j+1),55,top+22,17,ink,0,.5);
+#else
+   auto key=Bind::name(Bind::physical('1'+j));
+   rect(41,top+3,75,26,grenadeColor[j-4]);
+   text(key,78,top+22,13,ink,0,.5);
+#endif
+   text(grenadeName[j-4],121,top+22,15,snow);
   }
   return;
  }
@@ -47,7 +55,8 @@ void balance(){
 #ifdef MOBILE
  text("+",64,y+28,20,ink,0,.5f);
 #else
- text("B",64,y+28,17,ink,0,.5f);
+ auto label=Bind::name(Bind::physical('B'));
+ text(width(label,15)>26?"+":label,64,y+28,15,ink,0,.5f);
 #endif
  text("Магазин",87,y+28,16);
  text(num(local().cash),236,y+29,19,mint,0,1);
@@ -99,7 +108,7 @@ void overlay(){
 #ifdef MOBILE
   text("Открыть магазин",x+17,226,17,snow);
 #else
-  text("B    Магазин",x+17,226,17,snow);
+  text(prompt('B',"Магазин"),x+17,226,17,snow);
 #endif
   text("Старт через",x+319,211,18,faded,0,1);
   text(num(1+int(kit.buy-.0001f)),x+363,221,50,snow,1,.5f);
@@ -139,7 +148,7 @@ void draw(){
   if((hot&&click)||pressed==i){click=false;choose(i);if(!shopping)return;}
  }
  text("ГРАНАТЫ",x,599,16,muted,0,0,2);
- text("После старта нажми 5 — 8 для броска",x+852,599,17,faded,0,1);
+ text("Бросок доступен после старта",x+852,599,17,faded,0,1);
  for(int j=0;j<4;j++){
   int i=j+4;float a=x+j*216,b=615,c=a+102;
   bool own=local().owns(i),hot=over(a,b,204,151);
@@ -160,7 +169,7 @@ void draw(){
  }
  text(denied>0?"Недостаточно кредитов":"До старта нельзя двигаться и стрелять.",x,820,18,denied>0?orange:faded);
 #ifndef MOBILE
- text("B  /  Esc    Закрыть",x+852,820,17,orange,0,1);
+ text("Esc    Закрыть",x+852,820,17,orange,0,1);
 #endif
 }
 }

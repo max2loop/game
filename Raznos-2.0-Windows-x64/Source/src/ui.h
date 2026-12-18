@@ -93,6 +93,7 @@ void beginPlay(bool fresh,bool task){
  if(fresh)reset(task);mode=PLAY;capture(true);mdx=mdy=0;tap[1]=held[1]=false;
 }
 void hintBox(const char*,float);
+#include "bindings.h"
 #include "roomui.h"
 #include "shop.h"
 void home(){Net::stop();mode=backTo=MENU;capture(false);reset(false);}
@@ -110,11 +111,15 @@ void menu(){
  if(button("Песочница",x,518,364)||tap[13])beginPlay(true,false);
  if(button("Сетевая игра",x,432,364,2))Net::openMenu();
  if(button("Испытание",x,575,364))beginPlay(true,true);
- if(button("Управление",x,632,364)){backTo=MENU;mode=HOW;}
+ if(button("Управление",x,632,364)){backTo=MENU;mode=HOW;
+#ifndef MOBILE
+ Bind::begin();
+#endif
+}
  if(button("Настройки",x,689,364)){backTo=MENU;mode=SETTINGS;}
  if(button("Выход",x,746,364))quit=true;
  rect(x+1,839,20,3,orange);text("СЕВЕРНЫЙ РАЙОН",x+37,846,15,snow,0,0,2);
- text("ДЕПО   /   1.9",W-60,846,16,snow,0,1,2);
+ text("ДЕПО   /   2.0",W-60,846,16,snow,0,1,2);
 }
 void pauseMenu(){
  rect(0,0,W,H,0x08111c,.68);float x=W*.5f-209;
@@ -130,7 +135,11 @@ void pauseMenu(){
   if(Net::hosting){if(button(Net::practice?"Сменить режим":"Вернуться в лобби",x,371,418,2)){Net::lobby();return;}}
   else if(button("Покинуть комнату",x,371,418,2)){home();return;}
  }else if(button("Начать заново",x,371,418,2))beginPlay(true,challenge);
- if(button("Управление",x,465,418)){mode=HOW;backTo=PAUSED;}
+ if(button("Управление",x,465,418)){mode=HOW;
+#ifndef MOBILE
+ Bind::begin();
+#endif
+backTo=PAUSED;}
  if(button("Настройки",x,527,418)){mode=SETTINGS;backTo=PAUSED;}
  if((!Net::playing||Net::hosting)&&button(Net::playing&&!Net::practice?"Закрыть комнату":"В главное меню",x,589,418))home();
  if(button("Выйти из игры",x,651,418))quit=true;
@@ -151,6 +160,11 @@ bool toggle(const char* label,float y,bool on){
  if(hi&&click){click=false;play(CLICK);return true;}return false;
 }
 void panel(){
+#ifdef MOBILE
+ if(mode==HOW&&Touch::editing){Touch::editor();return;}
+#else
+ if(mode==HOW){Bind::editor();return;}
+#endif
  float x=W*.5-320;
  rect(0,0,W,H,ink,.68);rect(x-66,47,772,806,0x101b23,.98);
  bool how=mode==HOW;
@@ -158,15 +172,13 @@ void panel(){
  rect(x,173,640,2,0x344452);
  if(how){
 #ifdef MOBILE
-  const char* keys[]={"Левый стик","Свайп справа","Огонь","Прицел","Оружие внизу","Граната","Магазин","Точка","Машина","Счёт","Пауза"};
+  const char* keys[]={"Стик","Свайп","Огонь","Прицел","Оружие","Граната","Магазин","Точка","Машина","Счёт","Пауза"};
   const char* actions[]={"Движение и бег","Осмотр","Удерживай для очереди","Держи для приближения","Выбрать оружие","Нажми для броска","Первые 5 секунд","Удерживай в зоне","Войти или выйти","Удерживай для просмотра","Меню матча"};
   for(int i=0;i<11;i++){text(keys[i],x,219+i*42,20,orange);text(actions[i],x+640,219+i*42,20,snow,0,1);}
+  if(button("Расположение кнопок",x+245,743,395,1))Touch::begin();
   text("Можно двигаться, прицеливаться и стрелять одновременно.",x,694,18,faded);
 #else
-  const char* keys[]={"W A S D","Мышь","ЛКМ  /  ПКМ","1   2   3   4   /   Колесо","R","Пробел  /  Shift","Ctrl  или  C","E","W S  /  A D","M  /  F11","Esc"};
-  const char* actions[]={"Движение","Осмотр","Огонь  /  Прицел","Пистолет, автомат, РПГ, нож","Перезарядка","Прыжок  /  Бег","Присесть (удерживать)","Сесть в машину или выйти","Газ и тормоз  /  Руль","Мини-карта  /  Во весь экран","Пауза"};
-  for(int i=0;i<11;i++){text(keys[i],x,219+i*42,20,orange);text(actions[i],x+640,219+i*42,20,snow,0,1);}
-  text("B   Закупка     5 — 8   Гранаты     F   Точка     Tab   Счёт",x,694,19,faded);
+  Bind::editor();
 #endif
  }else{
   slider("Громкость",240,volume,0,1,100);slider("Чувствительность",310,sens,.15,3,100);slider("Поле зрения",380,fov,56,94,1);
@@ -289,15 +301,17 @@ void hud(){
    rect(x-w-3,710,w,34,ink,.87,3);
    text(status,x-19,733,15,orange,0,1,1.3f);
   }
-  if(nearCar>=0)hintBox("E    Сесть в машину",620);
+  if(nearCar>=0)hintBox(prompt('E',"Сесть в машину"),620);
  }else{
   shadeText(num(int(ab(cars[driving].speed)*1.8f)),x-85,842,61,snow,1,1);shadeText("км/ч",x,841,24,snow,0,1);
-  hintBox("W A S D    Руль и газ       Пробел    Тормоз       E    Выйти",840);
+  hintBox(prompt('E',"Выйти из машины"),840);
  }
 #ifndef MOBILE
- if(Shop::local().buy<=0&&hint>0&&driving<0&&Net::playing&&Net::rule!=Net::FREE)hintBox(Net::rule==Net::DM?"5 — 8    Гранаты       4    Нож       Tab    Счёт       R    Перезарядка":"5 — 8    Гранаты       4    Нож       F    Действие на точке       Tab    Счёт",840);
- else
- if(Shop::local().buy<=0&&hint>0&&driving<0)hintBox(challenge?"Уничтожь 6 оранжевых целей. Расстояние указано в метрах.":"5 — 8    Гранаты      1   2   3   4    Оружие      Ctrl    Присесть      R    Зарядить",840);
+ if(Shop::local().buy<=0&&hint>0&&driving<0){
+  if(challenge)hintBox("Уничтожь 6 оранжевых целей. Расстояние указано в метрах.",840);
+  else if(Net::playing&&Net::roundMode())hintBox(prompt('F',"Действие на точке"),840);
+  else hintBox(prompt('R',"Перезарядка      Esc   Меню и управление"),840);
+ }
 #endif
  if(score>0&&(!Net::playing||Net::rule==Net::FREE)){
   rect(37,106,214,41,ink,.77,4);badge(52,119,19);
@@ -315,6 +329,9 @@ void stepFrame(float dt){
  if(!shopping&&mode==PLAY&&tap['M'])showMap=!showMap;
  if(tap[27]){
   if(mode==PLAY)pauseGame();else if(mode==PAUSED)beginPlay(false,false);
+#ifdef MOBILE
+  else if(mode==HOW&&Touch::editing)Touch::cancel();
+#endif
   else if(mode==HOW||mode==SETTINGS)mode=backTo;
   else if(mode==FINISHED)home();
   else if(mode==ROOMS||mode==LOBBY_SCREEN)Net::cancel();
