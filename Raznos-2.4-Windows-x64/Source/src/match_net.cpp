@@ -59,7 +59,7 @@ int main(int argc,char** argv){
    if(rule==PLANT&&swapped&&!host&&!bought)toSend.order=AUTO+1;
    if(rule==DM&&!botsOn()&&!host&&gotState){
     if(gameTime<1&&!unit[me].kit.owns(SMOKE))toSend.order=SMOKE+1;
-    if(gameTime>5.25f&&!thrown){tap['8']=true;thrown=true;}
+    if(gameTime>5.25f&&!thrown){tap['8']=tap[1]=true;thrown=true;}
    }
    for(auto& g:grenades)if(g.life>0&&g.type==SMOKE)smokeSeen=true;
    held[1]=false;

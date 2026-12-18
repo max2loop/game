@@ -4,7 +4,7 @@ float sprint,fireClock,carCam,footClock,resetPrompt;
 int mouseTap;
 #include "grenades.h"
 void reset(bool task){
- memset(fallen,0,sizeof fallen);
+ throwing={};memset(fallen,0,sizeof fallen);
  if(rooftop)makeRoof();else makeCity();soloHP=100;soloFlash=soloSpawn=0;challenge=task;remain=150;gameTime=0;
  pl={{4,1.02,13},{},.16,.101,0,true};
  for(int i=0;i<3;i++)ammo[i]=mags[i];
@@ -279,7 +279,19 @@ void swing(){
  }
 }
 void shooting(float dt){
- for(int id=4;id<8;id++)if(tap[49+id]&&toss(id))return;
+ for(int id=4;id<8;id++)if(tap[49+id]&&equipment().owns(id)){
+  throwing={id,0,false};reload=aim=flash=kick=0;swapAnim=.18f;play(LOAD,.4f);
+ }
+ if(wheel)throwing={};
+ for(int j=0;j<4;j++)if(tap[49+j]&&equipment().owns(j))throwing={};
+ if(throwing.id){
+  if(tap[1]&&!throwing.pulled){throwing.pulled=true;play(CLICK);}
+  if(throwing.pulled){
+   if(held[1])throwing.power=cut(throwing.power+dt/1.2f);
+   else if(fireClock<=0){toss(throwing.id,throwing.power);throwing={};}
+  }
+  return;
+ }
  if(wheel)for(int j=1;j<=4;j++){
   int next=(weapon+(wheel>0?3:1)*j)%4;
   if(equipment().owns(next)){setGun(next);break;}
@@ -338,7 +350,7 @@ void updateActor(float dt){
  fireClock-=dt;swapAnim=mx(0,swapAnim-dt);flash-=dt;hitMark-=dt;stun-=dt;
  if(equipment().buy>0){for(int j=0;j<4;j++)if(tap[49+j])setGun(j);return;}
  if(driving>=0&&cars[driving].hp<=0)leaveCar(driving,true);
- vehicle(dt);
+ vehicle(dt);if(driving>=0)throwing={};
  if(driving<0){movePlayer(dt);shooting(dt);}
 }
 void update(float dt){
@@ -355,7 +367,7 @@ void update(float dt){
  if(soloHP>0)updateActor(dt);
  else if((soloSpawn-=dt)<=0){
   if(driving>=0){cars[driving].speed=0;cars[driving].parked=true;}
-  driving=nearCar=-1;engine=aim=reload=shake=kick=walkAmt=sprint=0;soloHP=100;soloKit={8000,challenge?starter:255,challenge?5.f:0.f};weapon=SIDEARM;
+  driving=nearCar=-1;engine=aim=reload=shake=kick=walkAmt=sprint=0;soloHP=100;throwing={};soloKit={8000,challenge?starter:255,challenge?5.f:0.f};weapon=SIDEARM;
   V spot={4,1,13};if(!clearFeet(spot))for(int j=1;j<100;j++){V q=spot+side(2.4f*j)*(.5f*j);if(clearFeet(q)){spot=q;break;}}
   pl={spot,{},.16f,.101f,0,true};for(int i=0;i<3;i++)ammo[i]=mags[i];
  }

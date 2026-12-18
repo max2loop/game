@@ -14,11 +14,13 @@ bool smoked(V a,V b){
  }
  return false;
 }
-bool toss(int id){
+struct ThrowState{int id;float power;bool pulled;};
+ThrowState throwing;
+bool toss(int id,float strength=1){
  auto& k=equipment();
  if(id<FRAG||id>SMOKE||k.buy>0||!k.owns(id)||fireClock>0||driving>=0)return false;
  for(auto& g:grenades)if(g.life<=0){
-  g={playerEye(),look()*34+up*7+pl.v*.45f,id,Net::playing?Net::activeSlot:-1,id==FLASHBANG?1.25f:id==FRAG?1.75f:6.f,0,false};
+  g={playerEye(),look()*(7+27*strength)+up*(2+5*strength)+pl.v*.45f,id,Net::playing?Net::activeSlot:-1,id==FLASHBANG?1.25f:id==FRAG?1.75f:6.f,0,false};
   if(Net::playing?Net::rule!=Net::FREE:challenge)k.items&=~(1<<id);reload=aim=0;fireClock=.55f;swapAnim=.32f;play(SWISH);return true;
  }
  return false;

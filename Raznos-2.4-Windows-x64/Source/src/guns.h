@@ -20,7 +20,24 @@ void weaponView(){
   for(int j=0;j<4;j++)box(g,{-.033f,.016f,-.104f+.027f*j},{.075,.066,.023},0x434945);
   box(g,{.058,.01,-.058},{.036,.049,.097},0x353c3b);
  };
- if(weapon==KNIFE){
+ if(throwing.id){
+  float t=throwing.power;
+  f=frame({.215f+.065f*t,-.175f-drop+.056f*t,-.51f+.085f*t},-.2f,.15f).roll(-.16f);
+  hand({.015f,-.044f,.054f},.45f);
+  U paint=grenadeColor[throwing.id-4];
+  b(0,0,-.078,.115,.155,.112,gun);
+  b(0,.039,-.078,.119,.046,.117,paint);
+  b(0,.09,-.078,.07,.045,.072,edge);
+  b(.053,.042,-.078,.018,.138,.034,black);
+  float pull=throwing.pulled?cut(t*6):0;
+  if(pull<1){
+   float x=-.063f-.26f*pull;
+   for(int j=0;j<10;j++){float a=j*TAU/10;
+    box(f.local({x+.022f*cs(a),.092f+.022f*sn(a),-.068f}).roll(a),{},{.006,.017,.007},0xd8d9c7);
+   }
+   if(throwing.pulled)hand({x-.046f,.059f-.14f*pull,.011f},.32f);
+  }
+ }else if(weapon==KNIFE){
   float t=1-kick,slash=sn(PI*t);
   f=frame({.219f-.354f*slash,-.205f-drop+.126f*slash+.012f*bob,-.49f-.16f*slash},
           -.59f+slash*1.52f,.37f-.38f*slash).roll(-.36f+slash*1.12f);

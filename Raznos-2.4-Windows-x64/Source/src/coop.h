@@ -3,17 +3,17 @@
 #include "transport.h"
 namespace Net{
 struct Actor{
- Player player;
+ Player player;ThrowState hand;
  int car,gun,rounds[3],nearby;
  float load,zoom,recoil,flame,hit,change,wobble,run,walk,firing,foot,drive,shock,help;
  void save(){
-  player=pl;car=driving;gun=weapon;nearby=nearCar;
+  hand=throwing;player=pl;car=driving;gun=weapon;nearby=nearCar;
   for(int i=0;i<3;i++)rounds[i]=ammo[i];
   load=reload;zoom=aim;recoil=kick;flame=flash;hit=hitMark;change=swapAnim;
   wobble=shake;run=sprint;walk=walkAmt;firing=fireClock;foot=footClock;drive=engine;shock=stun;help=hint;
  }
  void use()const{
-  pl=player;driving=car;weapon=gun;nearCar=nearby;
+  throwing=hand;pl=player;driving=car;weapon=gun;nearCar=nearby;
   for(int i=0;i<3;i++)ammo[i]=rounds[i];
   reload=load;aim=zoom;kick=recoil;flash=flame;hitMark=hit;swapAnim=change;
   shake=wobble;sprint=run;walkAmt=walk;fireClock=firing;footClock=foot;engine=drive;stun=shock;hint=help;
@@ -325,9 +325,9 @@ void writeState(){
   Peer& peer=peers[i];p.w(peer.here);if(!peer.here)continue;
   const Actor& a=peer.actor;const auto& m=a.player;
   p.w4(peer.ack);putV(p,m.p);putV(p,m.v);putA(p,m.yaw);putA(p,m.pitch);putA(p,m.step);unitF(p,m.crouch);
-  p.w(m.ground);p.w(a.car+1);p.w(a.nearby+1);p.w(a.gun);for(int j=0;j<3;j++)p.w(a.rounds[j]);
+  p.w(m.ground);p.w(a.car+1);p.w(a.nearby+1);p.w(a.gun+8*a.hand.id+128*a.hand.pulled);for(int j=0;j<3;j++)p.w(a.rounds[j]);
   putF(p,a.load);unitF(p,a.zoom);unitF(p,a.recoil);unitF(p,a.flame);unitF(p,a.hit);
-  unitF(p,a.change);unitF(p,a.wobble);unitF(p,a.run);unitF(p,a.walk);unitF(p,a.shock);putF(p,a.help);
+  unitF(p,a.hand.id?a.hand.power:a.change);unitF(p,a.wobble);unitF(p,a.run);unitF(p,a.walk);unitF(p,a.shock);putF(p,a.help);
  }
  p.w(carN);for(int i=0;i<carN;i++){
   const auto& c=cars[i];putV(p,c.p);putA(p,c.yaw);putA(p,c.roll);putF(p,c.speed);putF(p,c.hp);p.w(c.parked);
@@ -353,11 +353,12 @@ bool readState(Packet& p){
   if(!p.r()){if(i==me)return false;continue;}
   auto& peer=peers[i];Actor& a=peer.actor;Player& m=a.player;
   peer.ack=p.r4();m.p=getV(p);m.v=getV(p);m.yaw=getA(p);m.pitch=getA(p);m.step=getA(p);m.crouch=unitF(p);
-  m.ground=p.r()!=0;a.car=p.r()-1;a.nearby=p.r()-1;a.gun=p.r();
+  m.ground=p.r()!=0;a.car=p.r()-1;a.nearby=p.r()-1;int packed=p.r();a.gun=packed&7;a.hand={(packed>>3)&15,0,bool(packed&128)};
+  if(a.hand.id&&(a.hand.id<4||a.hand.id>7))return false;
   if(a.gun>KNIFE||!unit[i].kit.owns(a.gun)||a.car>=carN||a.nearby>=carN||ab(m.p.x)>216||ab(m.p.z)>216||m.p.y< -4||m.p.y>100)return false;
   for(int j=0;j<3;j++){a.rounds[j]=p.r();if(a.rounds[j]>mags[j])return false;}
   a.load=getF(p);a.zoom=unitF(p);a.recoil=unitF(p);a.flame=unitF(p);a.hit=unitF(p);
-  a.change=unitF(p);a.wobble=unitF(p);a.run=unitF(p);a.walk=unitF(p);a.shock=unitF(p);a.help=getF(p);
+  a.change=unitF(p);if(a.hand.id){a.hand.power=a.change;a.change=0;}a.wobble=unitF(p);a.run=unitF(p);a.walk=unitF(p);a.shock=unitF(p);a.help=getF(p);
   if(a.load<0||a.load>2||(a.gun==KNIFE&&a.load>0))return false;
  }
  if(p.r()!=carN)return false;
@@ -575,6 +576,7 @@ void drawPlayers(){
    V elbow=mix(shoulder,hand,.47f)-up*.32f;
    rod(shoulder,elbow,.42,c);rod(elbow,hand,.33,0x2d3f4a);cube(hand,uni(.37),dark);
   }
+  if(a.hand.id){box(gun,{-.11f,0,-.66f},uni(.45f),grenadeColor[a.hand.id-4]);continue;}
   if(a.gun==KNIFE){
    Frame k=gun.local({-.11f,0,-.61f}).pitch(.74f-1.6f*a.recoil);
    box(k,{0,0,-.1},{.12,.14,.53},0x222f3b);

@@ -119,7 +119,7 @@ void menu(){
  if(button("Настройки",x,689,364)){backTo=MENU;mode=SETTINGS;}
  if(button("Выход",x,746,364))quit=true;
  rect(x+1,839,20,3,orange);text("СЕВЕРНЫЙ РАЙОН",x+37,846,15,snow,0,0,2);
- text("ДЕПО   /   2.3",W-60,846,16,snow,0,1,2);
+ text("ДЕПО   /   2.4",W-60,846,16,snow,0,1,2);
 }
 void pauseMenu(){
  rect(0,0,W,H,0x08111c,.68);float x=W*.5f-209;
@@ -173,7 +173,7 @@ void panel(){
  if(how){
 #ifdef MOBILE
   const char* keys[]={"Стик","Свайп","Огонь","Прицел","Оружие","Граната","Магазин","Точка","Машина","Счёт","Пауза"};
-  const char* actions[]={"Движение и бег","Осмотр","Удерживай для очереди",toggleAim?"Нажми для переключения":"Держи для приближения","Выбрать оружие","Нажми для броска","Первые 5 секунд","Удерживай в зоне","Войти или выйти","Удерживай для просмотра","Меню матча"};
+  const char* actions[]={"Движение и бег","Осмотр","Удерживай для очереди",toggleAim?"Нажми для переключения":"Держи для приближения","Выбрать оружие","Огонь и отпускание","Первые 5 секунд","Удерживай в зоне","Войти или выйти","Удерживай для просмотра","Меню матча"};
   for(int i=0;i<11;i++){text(keys[i],x,219+i*42,20,orange);text(actions[i],x+640,219+i*42,20,snow,0,1);}
   if(button("Расположение кнопок",x+245,743,395,1))Touch::begin();
   text("Можно двигаться, прицеливаться и стрелять одновременно.",x,694,18,faded);
@@ -293,6 +293,11 @@ void hud(){
   const char* names[]={"ПИСТОЛЕТ","АВТОМАТ","РПГ","НОЖ"};
   rect(x-285,757,279,104,ink,.78,10);
   rect(x-6,757,6,104,orange,1,10);
+  if(throwing.id){
+   text(grenadeName[throwing.id-4],x-258,797,23,snow);
+   text(throwing.pulled?"Отпусти для броска":"Удерживай огонь",x-258,835,18,orange);
+   rect(c-90,498,180,9,ink);rect(c-90,498,180*throwing.power,9,orange);
+  }else{
   text(names[weapon],x-258,794,17,snow,0,0,1.3);
   if(weapon==KNIFE)text("∞",x-40,827,49,faded,0,1);
   else{
@@ -300,6 +305,7 @@ void hud(){
   text("/",x-64,828,25,faded);text(num(mags[weapon]),x-24,828,22,faded,0,1);
   }
   for(int i=0;i<4;i++)rect(x-259+i*28,817,21,5,weapon==i?orange:Shop::local().owns(i)?0xd0e0e5:0x415462);
+  }
   if(reload>0){
    float t=1-reload/reloadSecs[weapon];rect(c-59,510,118,5,ink);rect(c-59,510,t*118,5,orange);
    shadeText("Перезарядка",c,542,16,snow,0,.5);

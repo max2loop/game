@@ -16,6 +16,11 @@ void fresh(){
  carN=peopleN=0;pl.p={0,1,7};pl.yaw=pl.pitch=0;swapAnim=0;
 }
 void updateTests(){
+ fresh();tap['5']=true;advance(2);assert(throwing.id==FRAG&&!grenades[0].life);
+ tap[1]=true;advance(1);assert(grenades[0].life>0&&grenades[0].v.len()<12);
+ advance(80);tap['6']=true;advance(2);tap[1]=held[1]=true;advance(150);
+ assert(throwing.pulled&&!grenades[1].life);held[1]=false;advance(1);
+ assert(grenades[0].type==FLASHBANG&&grenades[0].v.len()>30&&!throwing.id);puts("Quick and charged release passed");
  fresh();pl.p.x=12;peopleN=1;people[0]={{0,1,1},PI,0,0,2,white};
  grenades[0]={{0,1.18f,0},{},FIRE,-1,6,0,true};
  advance(5);assert(people[0].burn>0&&people[0].hp==91&&people[0].p.z>1);
