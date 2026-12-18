@@ -179,6 +179,7 @@ void alert(V p,float range){
 }
 V pending[128];int pendingOwner[128],np;
 void soloDamage(int value){
+ if(!challenge)return;
  if(!soloHP||value<=0)return;
  soloHP=soloHP<=value?0:soloHP-value;soloFlash=.42f;
  if(!soloHP)soloSpawn=2.5f;

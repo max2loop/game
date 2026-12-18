@@ -8,7 +8,7 @@ void reset(bool task){
  if(rooftop)makeRoof();else makeCity();soloHP=100;soloFlash=soloSpawn=0;challenge=task;remain=150;gameTime=0;
  pl={{4,1.02,13},{},.16,.101,0,true};
  for(int i=0;i<3;i++)ammo[i]=mags[i];
- shopping=false;clearGrenades();soloKit={8000,starter,5};weapon=SIDEARM;frags=score=nf=np=0;nearCar=-1;hint=7;
+ shopping=false;clearGrenades();soloKit={8000,challenge?starter:255,challenge?5.f:0.f};weapon=SIDEARM;frags=score=nf=np=0;nearCar=-1;hint=7;
  for(int i=0;i<6;i++)carDrop[i]=carFall[i]=carTilt[i]=0;
  trainX=5;trainV=16;trainWait=trainHorn=0;trainBroken=0;derailed=freight=false;
  shake=kick=aim=flash=hitMark=reload=stun=power=sprint=engine=rumble=resetPrompt=fireClock=walkAmt=footClock=delay=0;
@@ -349,7 +349,7 @@ void update(float dt){
  if(soloHP>0)updateActor(dt);
  else if((soloSpawn-=dt)<=0){
   if(driving>=0){cars[driving].speed=0;cars[driving].parked=true;}
-  driving=nearCar=-1;engine=aim=reload=shake=kick=walkAmt=sprint=0;soloHP=100;soloKit={8000,starter,5};weapon=SIDEARM;
+  driving=nearCar=-1;engine=aim=reload=shake=kick=walkAmt=sprint=0;soloHP=100;soloKit={8000,challenge?starter:255,challenge?5.f:0.f};weapon=SIDEARM;
   V spot={4,1,13};if(!clearFeet(spot))for(int j=1;j<100;j++){V q=spot+side(2.4f*j)*(.5f*j);if(clearFeet(q)){spot=q;break;}}
   pl={spot,{},.16f,.101f,0,true};for(int i=0;i<3;i++)ammo[i]=mags[i];
  }

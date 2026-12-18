@@ -119,7 +119,7 @@ void menu(){
  if(button("Настройки",x,689,364)){backTo=MENU;mode=SETTINGS;}
  if(button("Выход",x,746,364))quit=true;
  rect(x+1,839,20,3,orange);text("СЕВЕРНЫЙ РАЙОН",x+37,846,15,snow,0,0,2);
- text("ДЕПО   /   2.1",W-60,846,16,snow,0,1,2);
+ text("ДЕПО   /   2.2",W-60,846,16,snow,0,1,2);
 }
 void pauseMenu(){
  rect(0,0,W,H,0x08111c,.68);float x=W*.5f-209;
@@ -192,7 +192,7 @@ void panel(){
 #endif
   }
 #ifdef MOBILE
-  if(toggle("Левый огонь",599,leftFire))leftFire=!leftFire;
+  if(toggle(leftFire?"Огонь слева — кнопка":"Огонь слева — область",599,leftFire))leftFire=!leftFire;
   if(gyroAvailable){
    if(toggle("Гироскоп",654,gyroEnabled))gyroEnabled=!gyroEnabled;
    slider("Чувств. гироскопа",709,gyroGain,.1f,3,100);

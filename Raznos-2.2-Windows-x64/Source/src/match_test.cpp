@@ -32,7 +32,7 @@ void verifyEquipment(){
  assert(toss(SMOKE)&&!toss(SMOKE));
  for(int id=FIRE;id<=SMOKE;id++){
   setup(FREE,1,1);place(0,{-8,DECK,32},PI*.5f,1.48f);
-  unit[0].kit.items|=1<<id;assert(toss(id));
+  assert(toss(id)&&unit[0].kit.owns(id));
   step(190);assert(grenades[0].life>0&&!grenades[0].active);
   step(130);printf("arc id %d t %.2f xyz %.2f %.2f %.2f active %d\n",id,grenades[0].life,grenades[0].p.x,grenades[0].p.y,grenades[0].p.z,grenades[0].active);assert(grenades[0].active&&grenades[0].p.y>DECK&&grenades[0].p.y<DECK+1);
  }
@@ -125,7 +125,7 @@ void verify(){
   for(int i=0;i<n;i++){
    V p=peers[i].actor.player.p;
    assert(unit[i].hp==100&&clearFeet(p));
-   assert(unit[i].kit.items==starter&&peers[i].actor.gun==SIDEARM);
+   assert(unit[i].kit.items==(r==FREE?255:starter)&&peers[i].actor.gun==SIDEARM);
    assert(unit[i].kit.cash==(r==FREE?8000:1000));
    for(int j=0;j<i;j++)if((p-peers[j].actor.player.p).len()<1.45f){
     printf("Spawn overlap level %d mode %d slots %d/%d\n",level,r,i,j);assert(false);
@@ -193,9 +193,9 @@ void verify(){
  assert(match.finished&&match.winner==0&&match.reason==FRAG_LIMIT);
  puts("Wingman, buddy team, friendly fire, body and head hits, occlusion, respawn and 15 points passed");
  setup(FREE,1,1);
- place(0,{48,DECK,0});step(105);assert(dead());step(265);
+ place(0,{48,DECK,0});step(105);assert(!dead());step(265);
  assert(unit[0].hp==100&&pl.p.y>=DECK);
- assert(unit[0].kit.buy>0);step(501);explode(pl.p+up,9,0);assert(dead());assert(get(0,DECK-1,0));
+ assert(!unit[0].kit.buy);step(501);explode(pl.p+up,9,0);assert(!dead());assert(get(0,DECK-1,0));
  puts("Fall and explosion damage passed");
 }
 void limbTest(){

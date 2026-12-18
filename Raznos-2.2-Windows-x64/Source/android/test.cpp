@@ -66,6 +66,7 @@ int main(){
  toggleAim=false;Touch::event(0,0,1271,521);draw();assert(held[2]);
  Touch::event(1,0,1271,521);draw();assert(!held[2]);
  float before=pl.yaw;tilt(.125f,0);draw();assert(pl.yaw>before+.04f);
+ leftFire=false;Touch::event(0,4,90,90);assert(held[1]);Touch::event(1,4,90,90);assert(!held[1]);Touch::clear();leftFire=true;
  V p=pl.p;float oldYaw=pl.yaw;
  Touch::event(0,1,390,360);Touch::event(2,1,390,220);
  Touch::event(0,2,900,520);Touch::event(2,2,1030,550);

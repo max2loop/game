@@ -34,7 +34,7 @@ if [ ! -f "$k/raznos.p12" ]; then
  head -c 36 /dev/urandom | base64 >"$k/pass"
  keytool -genkeypair -alias raznos -keystore "$k/raznos.p12" -storetype PKCS12 -storepass:file "$k/pass" -keyalg RSA -keysize 3072 -dname "CN=Raznos" -validity 10000)
 fi
-apk=out/Raznos-2.1-Android.apk
+apk=out/Raznos-2.2-Android.apk
 "$BT/apksigner" sign --ks "$k/raznos.p12" --ks-pass file:"$k/pass" --ks-key-alias raznos --v4-signing-enabled false --out "$apk" "$d/aligned.apk"
 "$BT/apksigner" verify --verbose --print-certs "$apk"
 "$BT/zipalign" -c -P 16 4 "$apk"

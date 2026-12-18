@@ -81,6 +81,10 @@ int buttons(float x,float y,bool paint){
  }
  item(5,1,"Огонь",W-230,459,175,134,orange,true);
  if(leftFire)item(6,1,"Огонь",60,359,166,89,orange);
+ else if(!editing&&!key){
+  if(hit(x,y,0,0,W*.30f,333))key=1;
+  if(paint){rect(0,0,W*.30f,333,orange,held[1]?.13f:.035f);rect(0,330,W*.30f,3,orange,.48f);text("Огонь",W*.15f,307,20,orange,0,.5f);}
+ }
  item(7,2,"Прицел",W-389,479,136,97);
  item(8,'R',"Зарядить",W-228,353,167,84);
  item(9,'C',"Присесть",W-394,616,154,91);

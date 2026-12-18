@@ -81,7 +81,8 @@ void spawn(int i,bool revive=false){
  else if(revive&&rule==DM)u.kit.earn(500);
  u.kit.buy=5;u.kit.blind=0;
  if(!u.hp)u.kit.items=starter;
- if(u.kit.owns(AUTO))peer.actor.gun=AUTO;
+ if(rule==FREE){u.kit.items=255;u.kit.buy=0;}
+ if(rule==FREE)peer.actor.gun=SIDEARM;else if(u.kit.owns(AUTO))peer.actor.gun=AUTO;
  else if(u.kit.owns(RPG))peer.actor.gun=RPG;
  bodies[i].started=false;u.hp=100;u.impulse={};u.limp=u.hurt=u.respawn=0;u.action=false;u.shield=rule==DM?1.6f:0;
  V p=peer.actor.player.p;float yaw=.16f,pitch=.101f;
@@ -141,6 +142,7 @@ void initRound(){
  }
 }
 void damage(int i,int amount,int owner){
+ if(rule==FREE)return;
  auto& u=unit[i];
  if(!peers[i].here||!u.hp||u.kit.buy>0||amount<=0||match.reason)return;
  if(owner>=0&&owner!=i&&(!enemy(owner,i)||u.shield>0))return;

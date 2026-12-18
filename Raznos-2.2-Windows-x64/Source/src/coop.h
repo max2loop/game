@@ -270,7 +270,7 @@ void simulate(float dt){
     pl.p.x=before.x;pl.p.z=before.z;
    }
   }
-  if(rooftop&&pl.p.y<DECK-9)damage(i,1000,-1);
+  if(rooftop&&pl.p.y<DECK-9){if(rule==FREE){spawn(i,true);continue;}damage(i,1000,-1);}
   if(driving<0){int k=carContact(pl.p,heightNow());if(k>=0)leaveCar(k,true);}
   a.actor.save();
  }
