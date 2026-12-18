@@ -1,0 +1,30 @@
+Raznos 2.1 | C++17
+The packaged executable is self-contained.
+Build on x86-64 Linux from this directory using GCC 14 and GNU binutils 2.44
+with the i386pep target enabled. No Windows SDK or third-party game libraries
+are used. Pre-rendered glyph data from the Open Font License fonts Inter and
+Oswald is in build/. Keep the two files in that folder.
+Run python3 src/build.py to create out/Raznos.exe.
+Android build on Linux x86-64 with JDK 21, Python 3, SDK 35, build-tools
+35.0.0 and NDK r27d. Set ANDROID_HOME and ANDROID_NDK_HOME, then run
+  bash android/build.sh
+The APK is written to out/. Use a private RAZNOS_KEYS directory outside
+source control. Keep the generated raznos.p12 and pass files for updates.
+A new key cannot update an installation signed with another key.
+Mobile checks with EGL and GLES 3 on Linux
+  bash android/test.sh
+  python3 src/network_test.py --mobile
+Optional Linux regression checks with Mesa, EGL, libGL and ImageMagick
+  bash logic.sh
+  bash match.sh
+  bash build/checkarena.sh
+  bash test.sh -DFINAL
+  bash build/checkui.sh
+  python3 src/abitest.py
+  python3 src/network_test.py --full
+  python3 src/match_net.py
+abitest.py links the Windows game object to a test fixture with OS doubles.
+network_test.py launches separate Linux game processes on loopback and
+tests direct and relayed rooms. It uses ../Server/relay.py and TCP 38642.
+Run these checks sequentially. Test the final executable on Windows for
+platform-specific behavior.
